@@ -1,0 +1,20 @@
+﻿{
+  "Author": "XeldarAlz,ShiinaShiro7",
+  "Name": "ShiroAutoTreasureMaps",
+  "InternalName": "ShiroAutoTreasureMaps",
+  "AssemblyVersion": "1.6.3.2",
+  "Punchline": "手机低语：老实挖宝很枯燥吧！",
+  "Description": "基于XeldarAlz的Auto Treasure Maps，增加了组队挖宝、自动打工、G18剧透等功能。",
+  "ApplicableVersion": "any",
+  "DalamudApiLevel": 15,
+  "LoadRequiredState": 0,
+  "LoadSync": false,
+  "CanUnloadAsync": false,
+  "IconUrl": "https://raw.githubusercontent.com/ShiinaShiro7/DalamudPlugins/main/plugins/ShiroAutoTreasureMaps/icon.png",
+  "AcceptsFeedback": false,
+  "Tags": ["Treasure Hunt", "Timeworn Maps", "Treasure Coffer", "Gil", "Market Board", "Gathering", "Automation", "Party"],
+  "DownloadLinkInstall": "",
+  "TestingAssembly": false,
+  "HasChangelog": false,
+  "RepoUrl": "https://github.com/ShiinaShiro7/DalamudPlugins/tree/main/sources/ShiroAutoTreasureMaps"
+}
