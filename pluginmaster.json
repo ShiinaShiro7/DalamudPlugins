@@ -126,5 +126,24 @@
         "LastUpdate":  "1795626642",
         "IconUrl":  "https://raw.githubusercontent.com/ShiinaShiro7/DalamudPlugins/main/plugins/ShiroAutoTreasureMaps/icon.png",
         "RepoUrl":  "https://github.com/ShiinaShiro7/DalamudPlugins/tree/main/sources/ShiroAutoTreasureMaps"
+    },
+    {
+        "Author":  "ShiinaShiro7",
+        "Name":  "MentorPal",
+        "Punchline":  "稻穗手机",
+        "Description":  "那还说啥了，开导！",
+        "Tags":  [
+                     "mentor",
+                     "roulette",
+                     "record"
+                 ],
+        "InternalName":  "MentorPal",
+        "AssemblyVersion":  "1.0.0.0",
+        "ApplicableVersion":  "any",
+        "DalamudApiLevel":  15,
+        "DownloadLinkInstall":  "https://github.com/ShiinaShiro7/DalamudPlugins/raw/main/plugins/MentorPal/latest.zip",
+        "DownloadLinkUpdate":  "https://github.com/ShiinaShiro7/DalamudPlugins/raw/main/plugins/MentorPal/latest.zip",
+        "DownloadCount":  0,
+        "LastUpdate":  "1795904160"
     }
 ]
