@@ -1,128 +1,137 @@
 [
     {
-        "Author":  "ShiinaShiro7",
-        "Name":  "RotationSolver ZH Patcher",
-        "Punchline":  "auto-patch RotationSolver with Chinese localization",
-        "Description":  "监视已安装的 RotationSolver，官方更新后自动向 DLL 注入汉化字典，无需手动重新编译。",
-        "Tags":  [
-                     null
-                 ],
-        "InternalName":  "RotationSolverZHPatcher",
-        "AssemblyVersion":  "1.0.0.0",
-        "ApplicableVersion":  "any",
-        "DalamudApiLevel":  15,
-        "DownloadLinkInstall":  "https://github.com/ShiinaShiro7/DalamudPlugins/raw/main/plugins/RotationSolverZHPatcher/latest.zip",
-        "DownloadLinkUpdate":  "https://github.com/ShiinaShiro7/DalamudPlugins/raw/main/plugins/RotationSolverZHPatcher/latest.zip",
-        "DownloadCount":  0,
-        "LastUpdate":  "1795448986"
-    },
-    {
-        "Author":  "Jukka, ShiinaShiro7",
-        "Name":  "NecroLensNew",
-        "Punchline":  "A true Necromancer always know the DeepDungeon ... everyone else just uses a high tech!",
-        "Description":  "DeepDungeon Helper. Radar for Mobs, Aggro, Sight and everything else.",
-        "Tags":  [
-                     "potd",
-                     "hoh",
-                     "eo",
-                     "esp",
-                     "radar",
-                     "sonar",
-                     "deep",
-                     "dungeon"
-                 ],
-        "InternalName":  "NecroLensNew",
-        "AssemblyVersion":  "1.0.0.3",
-        "ApplicableVersion":  "any",
-        "DalamudApiLevel":  15,
-        "DownloadLinkInstall":  "https://github.com/ShiinaShiro7/DalamudPlugins/raw/main/plugins/NecroLensNew/latest.zip",
-        "DownloadLinkUpdate":  "https://github.com/ShiinaShiro7/DalamudPlugins/raw/main/plugins/NecroLensNew/latest.zip",
-        "DownloadCount":  0,
-        "LastUpdate":  "1795450201"
-    },
-    {
-        "Author":  "Loskh, ShiinaShiro7 (fixed)",
-        "Name":  "AoAoEnergy",
-        "Punchline":  "将爆发药特效替换为能量饮料GG的RGB光效",
-        "Description":  "嗷嗷有劲。基于 Loskh/AoAoEnergy 修复，直接调用客户端原生能量饮料特效，适配当前国服客户端。",
-        "Tags":  [
-                     "vfx",
-                     "potion"
-                 ],
-        "InternalName":  "AoAoEnergy",
-        "RepoUrl":  "https://github.com/ShiinaShiro7/AoAoEnergy-SP",
-        "AssemblyVersion":  "1.1.8.1",
-        "ApplicableVersion":  "any",
-        "DalamudApiLevel":  15,
-        "IconUrl":  "https://raw.githubusercontent.com/ShiinaShiro7/AoAoEnergy-SP/main/icon.png",
-        "DownloadLinkInstall":  "https://github.com/ShiinaShiro7/DalamudPlugins/raw/main/plugins/AoAoEnergy/latest.zip",
-        "DownloadLinkUpdate":  "https://github.com/ShiinaShiro7/DalamudPlugins/raw/main/plugins/AoAoEnergy/latest.zip",
-        "DownloadCount":  0,
-        "LastUpdate":  "1795447257"
-    },
-    {
-        "Author":  "transparent-duck \u0026 ShiinaShiro7",
-        "Name":  "NewFolder3",
-        "Punchline":  "深宫自动挖宝与登顶助手。",
-        "Description":  "朝圣交错路/死者宫殿自动循环：挖宝藏、开箱子、陷阱处理、战斗辅助、存权重置与失败重开。内置本地详细地图数据，无需联网。",
-        "Tags":  [
-                     "deep dungeon",
-                     "pilgrim",
-                     "farming",
-                     "automation"
-                 ],
-        "InternalName":  "NewFolder3",
-        "AssemblyVersion":  "0.7.55.18",
-        "ApplicableVersion":  "any",
-        "DalamudApiLevel":  15,
-        "DownloadLinkInstall":  "https://github.com/ShiinaShiro7/DalamudPlugins/raw/main/plugins/NewFolder3/latest.zip",
-        "DownloadLinkUpdate":  "https://github.com/ShiinaShiro7/DalamudPlugins/raw/main/plugins/NewFolder3/latest.zip",
-        "DownloadCount":  0,
-        "LastUpdate":  "1795450278"
-    },
-    {
-        "Author":  "Kouzukii,ShiinaShiro7",
-        "Name":  "Character Panel Refined ZH",
-        "Punchline":  "精简角色面板，显示暴击、直击等实用属性（汉化版）",
-        "Description":  "优化角色面板显示：隐藏无用信息，加入暴击率、直击率、期望伤害/治疗量等实用属性，便于对比装备。Character Panel Refined 的简体中文本地化版本。",
-        "Tags":  [
-                     "character",
-                     "stats",
-                     "ui"
-                 ],
-        "InternalName":  "CharacterPanelRefinedCN",
-        "RepoUrl":  "https://github.com/ShiinaShiro7/CharacterPanelRefinedZH",
-        "AssemblyVersion":  "1.8.6.2",
-        "ApplicableVersion":  "any",
-        "DalamudApiLevel":  15,
-        "DownloadLinkInstall":  "https://github.com/ShiinaShiro7/DalamudPlugins/raw/main/plugins/CharacterPanelRefinedCN/latest.zip",
-        "DownloadLinkUpdate":  "https://github.com/ShiinaShiro7/DalamudPlugins/raw/main/plugins/CharacterPanelRefinedCN/latest.zip",
-        "DownloadCount":  0,
-        "LastUpdate":  "1795899532"
-    },
-    {
-        "Author":  "XeldarAlz,ShiinaShiro7",
-        "Name":  "ShiroAutoTreasureMaps",
-        "Punchline":  "手机低语：老实挖宝很枯燥吧！",
-        "Description":  "基于XeldarAlz的Auto Treasure Maps，增加了组队挖宝、自动打工、G18剧透等功能。",
-        "Tags":  [
-                     "Treasure Hunt",
-                     "Timeworn Maps",
-                     "Treasure Coffer",
-                     "Gil",
-                     "Market Board",
-                     "Gathering",
-                     "Automation",
-                     "Party"
-                 ],
-        "InternalName":  "ShiroAutoTreasureMaps",
-        "AssemblyVersion":  "1.6.3.2",
-        "ApplicableVersion":  "any",
-        "DalamudApiLevel":  15,
-        "DownloadLinkInstall":  "https://github.com/ShiinaShiro7/DalamudPlugins/raw/main/plugins/ShiroAutoTreasureMaps/latest.zip",
-        "DownloadLinkUpdate":  "https://github.com/ShiinaShiro7/DalamudPlugins/raw/main/plugins/ShiroAutoTreasureMaps/latest.zip",
-        "DownloadCount":  0,
-        "LastUpdate":  "1795626642",
-        "IconUrl":  "https://raw.githubusercontent.com/ShiinaShiro7/DalamudPlugins/main/plugins/ShiroAutoTreasureMaps/icon.png"
+        "value":  [
+                      {
+                          "Author":  "ShiinaShiro7",
+                          "Name":  "RotationSolver ZH Patcher",
+                          "Punchline":  "auto-patch RotationSolver with Chinese localization",
+                          "Description":  "监视已安装的 RotationSolver，官方更新后自动向 DLL 注入汉化字典，无需手动重新编译。",
+                          "Tags":  [
+                                       null
+                                   ],
+                          "InternalName":  "RotationSolverZHPatcher",
+                          "AssemblyVersion":  "1.0.0.0",
+                          "ApplicableVersion":  "any",
+                          "DalamudApiLevel":  15,
+                          "DownloadLinkInstall":  "https://github.com/ShiinaShiro7/DalamudPlugins/raw/main/plugins/RotationSolverZHPatcher/latest.zip",
+                          "DownloadLinkUpdate":  "https://github.com/ShiinaShiro7/DalamudPlugins/raw/main/plugins/RotationSolverZHPatcher/latest.zip",
+                          "DownloadCount":  0,
+                          "LastUpdate":  "1795448986",
+                          "RepoUrl":  "https://github.com/ShiinaShiro7/DalamudPlugins/tree/main/sources/NewFolder3"
+                      },
+                      {
+                          "Author":  "Jukka, ShiinaShiro7",
+                          "Name":  "NecroLensNew",
+                          "Punchline":  "A true Necromancer always know the DeepDungeon ... everyone else just uses a high tech!",
+                          "Description":  "DeepDungeon Helper. Radar for Mobs, Aggro, Sight and everything else.",
+                          "Tags":  [
+                                       "potd",
+                                       "hoh",
+                                       "eo",
+                                       "esp",
+                                       "radar",
+                                       "sonar",
+                                       "deep",
+                                       "dungeon"
+                                   ],
+                          "InternalName":  "NecroLensNew",
+                          "AssemblyVersion":  "1.0.0.3",
+                          "ApplicableVersion":  "any",
+                          "DalamudApiLevel":  15,
+                          "DownloadLinkInstall":  "https://github.com/ShiinaShiro7/DalamudPlugins/raw/main/plugins/NecroLensNew/latest.zip",
+                          "DownloadLinkUpdate":  "https://github.com/ShiinaShiro7/DalamudPlugins/raw/main/plugins/NecroLensNew/latest.zip",
+                          "DownloadCount":  0,
+                          "LastUpdate":  "1795450201",
+                          "RepoUrl":  "https://github.com/ShiinaShiro7/DalamudPlugins/tree/main/sources/NewFolder3"
+                      },
+                      {
+                          "Author":  "Loskh, ShiinaShiro7 (fixed)",
+                          "Name":  "AoAoEnergy",
+                          "Punchline":  "将爆发药特效替换为能量饮料GG的RGB光效",
+                          "Description":  "嗷嗷有劲。基于 Loskh/AoAoEnergy 修复，直接调用客户端原生能量饮料特效，适配当前国服客户端。",
+                          "Tags":  [
+                                       "vfx",
+                                       "potion"
+                                   ],
+                          "InternalName":  "AoAoEnergy",
+                          "AssemblyVersion":  "1.1.8.1",
+                          "ApplicableVersion":  "any",
+                          "DalamudApiLevel":  15,
+                          "IconUrl":  "https://raw.githubusercontent.com/ShiinaShiro7/AoAoEnergy-SP/main/icon.png",
+                          "DownloadLinkInstall":  "https://github.com/ShiinaShiro7/DalamudPlugins/raw/main/plugins/AoAoEnergy/latest.zip",
+                          "DownloadLinkUpdate":  "https://github.com/ShiinaShiro7/DalamudPlugins/raw/main/plugins/AoAoEnergy/latest.zip",
+                          "DownloadCount":  0,
+                          "LastUpdate":  "1795447257",
+                          "RepoUrl":  "https://github.com/ShiinaShiro7/DalamudPlugins/tree/main/sources/NewFolder3"
+                      },
+                      {
+                          "Author":  "transparent-duck \u0026 ShiinaShiro7",
+                          "Name":  "NewFolder3",
+                          "Punchline":  "深宫自动挖宝与登顶助手。",
+                          "Description":  "朝圣交错路/死者宫殿自动循环：挖宝藏、开箱子、陷阱处理、战斗辅助、存权重置与失败重开。内置本地详细地图数据，无需联网。",
+                          "Tags":  [
+                                       "deep dungeon",
+                                       "pilgrim",
+                                       "farming",
+                                       "automation"
+                                   ],
+                          "InternalName":  "NewFolder3",
+                          "AssemblyVersion":  "0.7.55.18",
+                          "ApplicableVersion":  "any",
+                          "DalamudApiLevel":  15,
+                          "DownloadLinkInstall":  "https://github.com/ShiinaShiro7/DalamudPlugins/raw/main/plugins/NewFolder3/latest.zip",
+                          "DownloadLinkUpdate":  "https://github.com/ShiinaShiro7/DalamudPlugins/raw/main/plugins/NewFolder3/latest.zip",
+                          "DownloadCount":  0,
+                          "LastUpdate":  "1795450278",
+                          "RepoUrl":  "https://github.com/ShiinaShiro7/DalamudPlugins/tree/main/sources/NewFolder3"
+                      },
+                      {
+                          "Author":  "Kouzukii,ShiinaShiro7",
+                          "Name":  "Character Panel Refined ZH",
+                          "Punchline":  "精简角色面板，显示暴击、直击等实用属性（汉化版）",
+                          "Description":  "优化角色面板显示：隐藏无用信息，加入暴击率、直击率、期望伤害/治疗量等实用属性，便于对比装备。Character Panel Refined 的简体中文本地化版本。",
+                          "Tags":  [
+                                       "character",
+                                       "stats",
+                                       "ui"
+                                   ],
+                          "InternalName":  "CharacterPanelRefinedCN",
+                          "AssemblyVersion":  "1.8.6.2",
+                          "ApplicableVersion":  "any",
+                          "DalamudApiLevel":  15,
+                          "DownloadLinkInstall":  "https://github.com/ShiinaShiro7/DalamudPlugins/raw/main/plugins/CharacterPanelRefinedCN/latest.zip",
+                          "DownloadLinkUpdate":  "https://github.com/ShiinaShiro7/DalamudPlugins/raw/main/plugins/CharacterPanelRefinedCN/latest.zip",
+                          "DownloadCount":  0,
+                          "LastUpdate":  "1795899532",
+                          "RepoUrl":  "https://github.com/ShiinaShiro7/DalamudPlugins/tree/main/sources/NewFolder3"
+                      },
+                      {
+                          "Author":  "XeldarAlz,ShiinaShiro7",
+                          "Name":  "ShiroAutoTreasureMaps",
+                          "Punchline":  "手机低语：老实挖宝很枯燥吧！",
+                          "Description":  "基于XeldarAlz的Auto Treasure Maps，增加了组队挖宝、自动打工、G18剧透等功能。",
+                          "Tags":  [
+                                       "Treasure Hunt",
+                                       "Timeworn Maps",
+                                       "Treasure Coffer",
+                                       "Gil",
+                                       "Market Board",
+                                       "Gathering",
+                                       "Automation",
+                                       "Party"
+                                   ],
+                          "InternalName":  "ShiroAutoTreasureMaps",
+                          "AssemblyVersion":  "1.6.3.2",
+                          "ApplicableVersion":  "any",
+                          "DalamudApiLevel":  15,
+                          "DownloadLinkInstall":  "https://github.com/ShiinaShiro7/DalamudPlugins/raw/main/plugins/ShiroAutoTreasureMaps/latest.zip",
+                          "DownloadLinkUpdate":  "https://github.com/ShiinaShiro7/DalamudPlugins/raw/main/plugins/ShiroAutoTreasureMaps/latest.zip",
+                          "DownloadCount":  0,
+                          "LastUpdate":  "1795626642",
+                          "IconUrl":  "https://raw.githubusercontent.com/ShiinaShiro7/DalamudPlugins/main/plugins/ShiroAutoTreasureMaps/icon.png",
+                          "RepoUrl":  "https://github.com/ShiinaShiro7/DalamudPlugins/tree/main/sources/NewFolder3"
+                      }
+                  ],
+        "Count":  6
     }
 ]
