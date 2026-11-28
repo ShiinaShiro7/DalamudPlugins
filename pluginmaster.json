@@ -1,25 +1,6 @@
 [
     {
         "Author":  "ShiinaShiro7",
-        "Name":  "ShiroBox",
-        "Punchline":  "记录并循环回放玩家动作",
-        "Description":  "记录游戏中可观测的玩家动作（技能、指令、聊天、背包操作等），并按时间线循环执行。",
-        "Tags":  [
-                     "automation",
-                     "recording",
-                     "replay"
-                 ],
-        "InternalName":  "ShiroBox",
-        "AssemblyVersion":  "1.0.0.0",
-        "ApplicableVersion":  "any",
-        "DalamudApiLevel":  15,
-        "DownloadLinkInstall":  "https://github.com/ShiinaShiro7/DalamudPlugins/raw/main/plugins/ShiroBox/latest.zip",
-        "DownloadLinkUpdate":  "https://github.com/ShiinaShiro7/DalamudPlugins/raw/main/plugins/ShiroBox/latest.zip",
-        "DownloadCount":  0,
-        "LastUpdate":  "1795444007"
-    },
-    {
-        "Author":  "ShiinaShiro7",
         "Name":  "RotationSolver ZH Patcher",
         "Punchline":  "auto-patch RotationSolver with Chinese localization",
         "Description":  "监视已安装的 RotationSolver，官方更新后自动向 DLL 注入汉化字典，无需手动重新编译。",
@@ -58,41 +39,6 @@
         "DownloadLinkUpdate":  "https://github.com/ShiinaShiro7/DalamudPlugins/raw/main/plugins/NecroLensNew/latest.zip",
         "DownloadCount":  0,
         "LastUpdate":  "1795450201"
-    },
-    {
-        "Author":  "ShiinaShiro7",
-        "Name":  "GameTweaks",
-        "Punchline":  "daily game tweaks",
-        "Description":  "老手机妙妙工具箱",
-        "Tags":  [
-                     null
-                 ],
-        "InternalName":  "GameTweaks",
-        "AssemblyVersion":  "1.0.0.0",
-        "ApplicableVersion":  "any",
-        "DalamudApiLevel":  15,
-        "DownloadLinkInstall":  "https://github.com/ShiinaShiro7/DalamudPlugins/raw/main/plugins/GameTweaks/latest.zip",
-        "DownloadLinkUpdate":  "https://github.com/ShiinaShiro7/DalamudPlugins/raw/main/plugins/GameTweaks/latest.zip",
-        "DownloadCount":  0,
-        "LastUpdate":  "1795448881"
-    },
-    {
-        "Author":  "Shiro",
-        "Name":  "ShiroPhone",
-        "Punchline":  "编排动作，打造你的专属脚本",
-        "Description":  "动作库 + 顺序步骤编排的自定义脚本插件：移动(vnavmesh)、交互、物品、命令、战斗(BossMod/手动技能)。",
-        "Tags":  [
-                     "automation",
-                     "scripting"
-                 ],
-        "InternalName":  "ShiroPhone",
-        "AssemblyVersion":  "0.1.0.0",
-        "ApplicableVersion":  "any",
-        "DalamudApiLevel":  15,
-        "DownloadLinkInstall":  "https://github.com/ShiinaShiro7/DalamudPlugins/raw/main/plugins/ShiroPhone/latest.zip",
-        "DownloadLinkUpdate":  "https://github.com/ShiinaShiro7/DalamudPlugins/raw/main/plugins/ShiroPhone/latest.zip",
-        "DownloadCount":  0,
-        "LastUpdate":  "1795446732"
     },
     {
         "Author":  "Loskh, ShiinaShiro7 (fixed)",
