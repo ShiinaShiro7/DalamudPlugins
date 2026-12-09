@@ -14,7 +14,9 @@ namespace DeepDungeon.Fsd.Dalamud
             int targetLoops,
             bool infinite,
             string? detailedMapScenarioKey,
-            out string error)
+            out string error,
+            bool resumePausedProgression = false,
+            int completedLoops = 0)
         {
             _runLogExportNotice = null;
             _runLogExportFailed = false;
@@ -26,7 +28,7 @@ namespace DeepDungeon.Fsd.Dalamud
                 return false;
             }
 
-            if (!TryAuthorizeOutsideDutyOperation(OutsideDutyOperation.StartOrEnter, out error))
+            if (!TryAuthorizeOutsideDutyOperation(OutsideDutyOperation.StartOrEnter, out error, resumePausedProgression))
                 return false;
 
             if (!TryValidateRotation(out error))
@@ -56,15 +58,18 @@ namespace DeepDungeon.Fsd.Dalamud
                 _executionLease.Acquire();
                 _ddHost ??= new RunHost(
                     _configuration,
+                    _encounters,
                     _dutyState,
                     _logMessageSource,
                     _floorEvidenceObserver,
-                    _runTelemetryObserver);
+                    _runTelemetryObserver,
+                    _spinBossMovementFactory);
                 _ddHost.StartFsd(
                     scenarioFactory,
                     targetLoops,
                     infinite,
-                    detailedMapSnapshot);
+                    detailedMapSnapshot,
+                    completedLoops);
             }
             catch (Exception ex)
             {
@@ -91,8 +96,14 @@ namespace DeepDungeon.Fsd.Dalamud
             return false;
         }
 
-        private bool TryAuthorizeOutsideDutyOperation(OutsideDutyOperation requestedOperation, out string error)
+        private bool TryAuthorizeOutsideDutyOperation(OutsideDutyOperation requestedOperation, out string error,
+            bool resumePausedProgression = false)
         {
+            if (ProgressionPauseLocked && !resumePausedProgression)
+            {
+                error = _checkpointIssue?.Message ?? "死灵术士任务已要求暂停，请由「继续」接回任务。";
+                return false;
+            }
             var decision = GetOutsideDutyOperationDecision(requestedOperation);
             if (decision.Allowed)
             {

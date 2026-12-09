@@ -8,9 +8,6 @@ public readonly record struct FarmingSessionDecision(bool CountCycle, int NextFl
 
 public static class FarmingSessionPolicy
 {
-    public static int NearestCheckpoint(int floor) =>
-        floor >= 71 ? 71 : floor >= 51 ? 51 : floor >= 31 ? 31 : floor >= 21 ? 21 : 1;
-
     public static bool ReachedStopBoundary(FarmingPlan plan, in FarmingAttemptResult result) =>
         plan.Mode == FarmingMode.DeepProgression && plan.StopAfterFloor is { } limit &&
         result.DutyCompleted && !result.DutyFailed && !result.Aborted && result.EntryFloor + 9 >= limit;
@@ -19,13 +16,12 @@ public static class FarmingSessionPolicy
     {
         bool ownsSave = plan.SaveUse == SaveUse.Create;
         if (plan.HoldOnFailure && (result.DutyFailed || result.Aborted))
-            return new(false, result.EntryFloor, false, false, "诊断已停止；保留副本与存档，等待人工处理。");
+            return new(false, result.EntryFloor, false, false, "诊断已停止；保留副本与存盘，等待人工处理。");
         if (result.Aborted)
             return new(false, plan.StartFloor, ownsSave, true, string.Empty);
         if (result.DutyFailed)
             return plan.Mode == FarmingMode.DeepProgression
-                ? new(false, plan.UsesDiagnosticCheckpoints ? NearestCheckpoint(result.EntryFloor) : 1,
-                    true, true, string.Empty)
+                ? new(false, plan.StartFloor, true, true, string.Empty)
                 : new(false, plan.StartFloor, ownsSave, true, string.Empty);
         if (plan.ReusesSave)
             return new(result.HarvestCompleted, 0, false, false,
@@ -34,10 +30,11 @@ public static class FarmingSessionPolicy
             return new(false, plan.StartFloor, ownsSave, true, string.Empty);
         if (plan.Mode == FarmingMode.DeepProgression)
         {
-            if (result.EntryFloor is < 1 or > 91 || result.EntryFloor % 10 != 1)
+            int terminalEntry = plan.DungeonId == 1 ? 191 : 91;
+            if (result.EntryFloor < 1 || result.EntryFloor > terminalEntry || result.EntryFloor % 10 != 1)
                 return new(false, result.EntryFloor, false, false, "攻略起点无效，停止接续。");
-            return result.EntryFloor == 91
-                ? new(true, 1, true, false, string.Empty)
+            return result.EntryFloor >= terminalEntry
+                ? new(true, plan.StartFloor, true, false, string.Empty)
                 : new(false, result.EntryFloor + 10, false, false, string.Empty);
         }
         return new(true, plan.StartFloor, ownsSave, false, string.Empty);

@@ -10,7 +10,7 @@ internal sealed class FsdWindow : Window
     private readonly YAxisAdjustController _yAxis;
 
     public FsdWindow(FsdApplication application, YAxisAdjustController yAxis)
-        : base("自动妖宫###NewFolder3")
+        : base("你是坏孩子###NewFolder3")
     {
         _application = application ?? throw new ArgumentNullException(nameof(application));
         _yAxis = yAxis ?? throw new ArgumentNullException(nameof(yAxis));
@@ -27,8 +27,9 @@ internal sealed class FsdWindow : Window
             ImGui.Spacing();
             ImGui.Separator();
             ImGui.Spacing();
-            ImGui.TextWrapped("它也许可以帮助你挖到一些宝藏");
-            ImGui.TextWrapped("推荐设置: 启用宝藏+金银, 如果陶片不足启用铜.\n启用 NewFolder3 自动选中 + 你所用输出外挂的主动攻击\n死灵术士模式需要较高输出的职业, 如黑魔.");
+            ImGui.TextWrapped("它也许可以帮助你挖到一些宝藏并成为死灵术士");
+            ImGui.TextWrapped("请激活你所用输出插件的非战斗时主动攻击能力.\n请关闭任意其他插件的目标选择.\n请关闭任意其他插件的移动速度修正.");
+            ImGui.TextWrapped("死灵术士需要强强PC, 请勿制限低帧");
             ImGui.EndTabItem();
         }
 

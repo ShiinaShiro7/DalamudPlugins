@@ -34,7 +34,8 @@ public sealed class FsdRotationController(Func<FsdRotationProvider, FsdRotationS
         }
         if (!state.IsValid || state.IsTransitioning || !playerAvailable) return;
         bool enabled = !suppressOutput && state.FloorKind != DeepDungeonFloorKind.Result &&
-            mode is not (FarmingMode.Aetherpool or FarmingMode.HoardDiscovery);
+            mode is not (FarmingMode.Aetherpool or FarmingMode.HoardDiscovery) &&
+            (!settings.BossFloorsOnly || state.FloorKind == DeepDungeonFloorKind.Boss);
         string command = (enabled ? settings.CustomEnableCommand : settings.CustomDisableCommand) ?? string.Empty;
         string? reason = !_inDuty ? "duty-entry" :
             DesiredEnabled != enabled ? "output-policy-changed" :

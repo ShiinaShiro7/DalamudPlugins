@@ -6,13 +6,17 @@ public enum FsdRotationState { Unavailable, Unknown, Off, On }
 
 public sealed class FsdRotationSettings
 {
+    private const int RemovedBuiltInProvider = 6;
+
     public FsdRotationProvider Provider { get; set; } = FsdRotationProvider.Custom;
     public string CustomEnableCommand { get; set; } = string.Empty;
     public string CustomDisableCommand { get; set; } = string.Empty;
+    public bool BossFloorsOnly { get; set; }
 
     public void NormalizeProvider()
     {
-        if (!Enum.IsDefined(Provider)) Provider = FsdRotationProvider.Custom;
+        // Leave the retired selection invalid until the user chooses another provider.
+        if ((int)Provider != RemovedBuiltInProvider && !Enum.IsDefined(Provider)) Provider = FsdRotationProvider.Custom;
     }
 
     public bool TryValidate(out string error)
@@ -24,7 +28,7 @@ public sealed class FsdRotationSettings
             error = "请选择自动输出插件。";
         else if (Provider == FsdRotationProvider.Custom &&
                  (!IsSingleSlashCommand(CustomEnableCommand) || !IsSingleSlashCommand(CustomDisableCommand)))
-            error = "自定义输出需要有效的启用及关闭指令。";
+            error = "自订输出需要有效的激活及关闭指令。";
         else { error = string.Empty; return true; }
         return false;
     }

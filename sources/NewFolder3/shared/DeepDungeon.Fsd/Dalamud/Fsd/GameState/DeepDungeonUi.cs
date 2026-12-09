@@ -3,6 +3,7 @@ using System.Linq;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using DeepDungeon.Fsd.Core;
+using DeepDungeon.Fsd.Dalamud.Runtime.Entry;
 
 using global::Dalamud.Utility;
 using FFXIVClientStructs.FFXIV.Component.GUI;
@@ -19,18 +20,22 @@ namespace DeepDungeon.Fsd.Dalamud.GameState
 	{
 		private const uint DeleteSavePromptAddonRowId = 10412;
 		private const uint AbandonDutyPromptAddonRowId = 2545;
-		private const uint CommandsHeaderAddonRowId = 10462;
-		private const uint LoadSavePromptAddonRowId = 10463;
-		private const uint ResetSavePromptAddonRowId = 10464;
-		private const uint DisbandSavePromptAddonRowId = 10465;
 
-		// Menu item order in DeepDungeonMenu varies by client and unlock state
-		// (Pilgrim's Traverse adds "Invoke the Final Verse"/"(Quantum)" entries), so
-		// the reset-progress entry must be located by label instead of a fixed index.
-		private static readonly string[] ResetProgressNeedles =
-			{ "重置", "Reset", "リセット", "zurücksetzen", "Réinitialiser" };
+		public static bool PromptTextEquals(string expected, string actual) =>
+			!string.IsNullOrWhiteSpace(expected) && string.Equals(
+				string.Concat(expected.Where(c => !char.IsWhiteSpace(c))),
+				string.Concat(actual.Where(c => !char.IsWhiteSpace(c))), StringComparison.Ordinal);
 
-		public enum DeepDungeonSaveDataMode { Unknown, Load, Reset, Disband }
+		public static unsafe bool IsSaveListForDeletion(AtkUnitBase* addon)
+		{
+			// Live PT: AtkValue 10 is the list purpose, independent of the slot rows.
+			if (addon == null || addon->AtkValuesCount <= 10) return false;
+			var value = addon->AtkValues[10];
+			if (value.Type is not (AtkValueType.String or AtkValueType.ManagedString or AtkValueType.ConstString)) return false;
+			var expected = Service.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Addon>()?
+				.GetRow(10464).Text.ExtractText() ?? string.Empty;
+			return PromptTextEquals(expected, value.String.ExtractText());
+		}
 
 		#region Agent-Based Menu Actions (Robust - not affected by menu order changes)
 		
@@ -42,9 +47,7 @@ namespace DeepDungeon.Fsd.Dalamud.GameState
 		{
 			try
 			{
-				// EventType=0, Param=0: Enter DeepDungeon (opens save data)
-				AgentId.DeepDungeonMenu.SendEvent(0, 0);
-				return true;
+				return TryChooseEntryMenu("START_MENU_ENTER");
 			}
 			catch { return false; }
 		}
@@ -57,31 +60,17 @@ namespace DeepDungeon.Fsd.Dalamud.GameState
 		{
 			try
 			{
-				if (!TryFindResetProgressMenuIndex(out var index))
-				{
-					try { Service.Log.Warning("[DeepDungeonUi] Reset-progress entry not found in DeepDungeonMenu."); } catch { }
-					return false;
-				}
-				// EventType=0, Param=menuIndex: opens save data in reset/delete mode
-				AgentId.DeepDungeonMenu.SendEvent(0, index);
-				return true;
+				return TryChooseEntryMenu("START_MENU_RESET");
 			}
 			catch { return false; }
 		}
 
-		/// <summary>
-		/// Fires the DeepDungeonMenu command at the given zero-based index.
-		/// Callers are responsible for verifying which window actually opened.
-		/// </summary>
-		public static unsafe bool SendDeepDungeonMenuIndex(int index)
+		private static unsafe bool TryChooseEntryMenu(string textKey)
 		{
-			try
-			{
-				if (index < 0) return false;
-				AgentId.DeepDungeonMenu.SendEvent(0, index);
-				return true;
-			}
-			catch { return false; }
+			if (!TryGetAddon("DeepDungeonMenu", out var menu)) return false;
+			int? dungeonId = EntryUiReader.IntAt(menu, 3);
+			if (dungeonId is not > 0 || !PtEntryText.TryForDungeon((uint)dungeonId.Value, out var text)) return false;
+			return EntryUiReader.ActivateChoice(menu, text[textKey]);
 		}
 		
 		/// <summary>
@@ -163,11 +152,34 @@ namespace DeepDungeon.Fsd.Dalamud.GameState
 			return false;
 		}
 
+		public static unsafe bool TryGetVisibleAddon(string name, out AtkUnitBase* addon)
+		{
+			addon = null;
+			try
+			{
+				if (AddonHelper.TryGetByName<AtkUnitBase>(name, out var a) && a->IsVisible)
+				{
+					addon = a;
+					return true;
+				}
+			}
+			catch { }
+			return false;
+		}
+
 		public static bool IsAddonOpen(string name)
 		{
 			unsafe
 			{
 				return TryGetAddon(name, out _);
+			}
+		}
+
+		public static bool IsAddonVisible(string name)
+		{
+			unsafe
+			{
+				return TryGetVisibleAddon(name, out _);
 			}
 		}
 
@@ -335,6 +347,47 @@ namespace DeepDungeon.Fsd.Dalamud.GameState
 			}
 		}
 
+		private static bool HasVisibleEntryModal() =>
+			IsAddonVisible("SelectString") || IsAddonVisible("SelectYesno") ||
+			IsAddonVisible("Talk") || IsAddonVisible("EventTalk") ||
+			IsAddonVisible("ContentsFinderConfirm");
+
+		/// <summary>
+		/// 无确认对话框时依序关闭子窗口与主菜单，仅在两者皆已不可见时回传 true。
+		/// </summary>
+		public static bool CloseSaveAndMenuIfNoModal()
+		{
+			if (HasVisibleEntryModal())
+				return false;
+			if (IsAddonVisible("DeepDungeonSaveData"))
+			{
+				TryCloseAddon("DeepDungeonSaveData");
+				return false;
+			}
+			if (IsAddonVisible("DeepDungeonMenu"))
+			{
+				TryCloseAddon("DeepDungeonMenu");
+				return false;
+			}
+			return true;
+		}
+
+		/// <summary>
+		/// 进本后持续关闭残留入口存盘／菜单窗口，并确认两者连续不可见达指定时间。
+		/// </summary>
+		public static bool WaitAndCloseSaveAndMenuAfterEntry(ref long absentSinceMs, int requiredAbsentMs = 1000)
+		{
+			if (!CloseSaveAndMenuIfNoModal())
+			{
+				absentSinceMs = 0;
+				return false;
+			}
+			long now = Environment.TickCount64;
+			if (absentSinceMs == 0)
+				absentSinceMs = now;
+			return now - absentSinceMs >= requiredAbsentMs;
+		}
+
 		public static bool CloseDeepDungeonEntryWindows()
 		{
             // A pending modal can callback into its entry agent when it closes.
@@ -368,7 +421,7 @@ namespace DeepDungeon.Fsd.Dalamud.GameState
         public static unsafe bool TryReadSaveSlots(out IReadOnlyList<SaveSlotSnapshot> slots, out string error)
         {
             slots = Array.Empty<SaveSlotSnapshot>();
-            error = "存档列表尚未完整加载或结构无法识别。";
+            error = "存盘列表尚未完整加载或结构无法识别。";
             try
             {
                 if (!TryGetAddon("DeepDungeonSaveData", out var save)) return false;
@@ -410,6 +463,7 @@ namespace DeepDungeon.Fsd.Dalamud.GameState
                     var text = textNode->GetAsAtkTextNode();
                     if (text == null) return ReportSaveReadFailure(save, $"progress-{i}-not-text", out error);
                     var identity = new List<string>();
+                    var row = new System.Text.StringBuilder();
                     bool entryBlocked = false;
                     for (int nodeIndex = 0; nodeIndex < renderer->UldManager.NodeListCount; nodeIndex++)
                     {
@@ -418,6 +472,8 @@ namespace DeepDungeon.Fsd.Dalamud.GameState
                         var identityNode = node->GetAsAtkTextNode();
                         if (identityNode == null) continue;
                         string label = identityNode->NodeText.ExtractText().Trim();
+                        if (label.Length > 0)
+                            row.Append(node->NodeId).Append(':').Append(label.Length).Append(':').Append(label);
                         if (SaveSlotUiPolicy.IsBlockingMessage(label, failedLabel, completedLabel))
                         {
                             entryBlocked = true;
@@ -428,7 +484,11 @@ namespace DeepDungeon.Fsd.Dalamud.GameState
                     if (!SaveSlotUiPolicy.TryParse(i, text->NodeText.ExtractText(), emptyLabel,
                         string.Join("|", identity), !list->GetItemDisabledState(i) && !entryBlocked, out var slot, out var parseError))
                         return ReportSaveReadFailure(save, parseError, out error);
-                    result.Add(slot);
+                    result.Add(slot.Empty || row.Length == 0 ? slot : slot with
+                    {
+                        RowFingerprint = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+                            System.Text.Encoding.UTF8.GetBytes(row.ToString())))
+                    });
                 }
                 slots = result;
                 error = string.Empty;
@@ -441,14 +501,14 @@ namespace DeepDungeon.Fsd.Dalamud.GameState
                 }
                 return true;
             }
-            catch (Exception ex) { error = $"存档读取失败：{ex.Message}"; return false; }
+            catch (Exception ex) { error = $"存盘读取失败：{ex.Message}"; return false; }
         }
 
         private static string _lastSaveReadSnapshot = string.Empty;
         private static DateTime _lastSaveReadDiagnosticAt;
         private static unsafe bool ReportSaveReadFailure(AtkUnitBase* save, string reason, out string error)
         {
-            error = "存档列表读取失败：" + reason;
+            error = "存盘列表读取失败：" + reason;
             if (DateTime.UtcNow - _lastSaveReadDiagnosticAt < TimeSpan.FromSeconds(3)) return false;
             _lastSaveReadDiagnosticAt = DateTime.UtcNow;
             try
@@ -513,15 +573,15 @@ namespace DeepDungeon.Fsd.Dalamud.GameState
 				var addon = (AddonSelectString*)sel;
 				var entryCount = addon->PopupMenu.PopupMenu.EntryCount;
 				var atkValues = addon->AtkValues;
-
+				
 				for (var i = 0; i < entryCount; i++)
 				{
 					ref var atkValue = ref atkValues[i + 7];
 					if (atkValue.Type == 0 || !atkValue.String.HasValue) continue;
-
+					
 					var text = System.Runtime.InteropServices.MemoryMarshal.CreateReadOnlySpanFromNullTerminated(atkValue.String);
 					if (text.IsEmpty) continue;
-
+					
 					var textStr = System.Text.Encoding.UTF8.GetString(text);
 					if (needle.All(char.IsDigit)
                         ? Regex.IsMatch(textStr, $"(?<![0-9]){Regex.Escape(needle)}(?![0-9])")
@@ -535,153 +595,6 @@ namespace DeepDungeon.Fsd.Dalamud.GameState
 			}
 			catch { return false; }
 		}
-
-		/// <summary>
-		/// Locates the "reset progress" command inside DeepDungeonMenu and returns its
-		/// zero-based index within the commands section, suitable for SendEvent(0, index).
-		/// Commands are enumerated as the text nodes that follow the localized
-		/// "Commands"/"指令" section header (Addon row 10462); a gear-stat line
-		/// ("... +NN") is used as a fallback anchor when the header is not found.
-		/// </summary>
-		public static unsafe bool TryFindResetProgressMenuIndex(out int index)
-		{
-			index = -1;
-			try
-			{
-				if (!TryGetAddon("DeepDungeonMenu", out var menu) || !menu->IsAddonAndNodesReady())
-					return false;
-
-				var texts = new List<string>();
-				CollectNodeTexts(menu->UldManager.NodeList, menu->UldManager.NodeListCount, texts);
-
-				var anchor = -1;
-				var commandsHeader = GetLocalizedAddonText(CommandsHeaderAddonRowId);
-				if (!string.IsNullOrWhiteSpace(commandsHeader))
-				{
-					for (var i = texts.Count - 1; i >= 0; i--)
-						if (TextsEqual(texts[i], commandsHeader)) { anchor = i; break; }
-				}
-				if (anchor < 0)
-				{
-					for (var i = texts.Count - 1; i >= 0; i--)
-						if (LooksLikeGearLine(texts[i])) { anchor = i; break; }
-				}
-
-				var candidates = texts.Skip(anchor + 1).Where(t => !string.IsNullOrWhiteSpace(t)).ToList();
-				try { Service.Log.Info($"[DeepDungeonUi] DeepDungeonMenu commands: {string.Join(" | ", candidates)}"); } catch { }
-
-				for (var i = 0; i < candidates.Count; i++)
-				{
-					var normalized = NormalizeMenuLabel(candidates[i]);
-					if (ResetProgressNeedles.Any(n => normalized.Contains(n, StringComparison.OrdinalIgnoreCase)))
-					{
-						index = i;
-						return true;
-					}
-				}
-				return false;
-			}
-			catch { return false; }
-		}
-
-		/// <summary>
-		/// Counts the command items rendered by DeepDungeonMenu's largest list
-		/// component. Menu structure varies with unlock state (e.g. Final Verse
-		/// adds two entries above "Reset progress"), so the count lets callers
-		/// derive the reset index without localized text matching.
-		/// </summary>
-		public static unsafe bool TryGetDeepDungeonMenuItemCount(out int count)
-		{
-			count = 0;
-			try
-			{
-				if (!TryGetAddon("DeepDungeonMenu", out var menu) || !menu->IsAddonAndNodesReady())
-					return false;
-
-				var max = 0;
-				for (var i = 0; i < menu->UldManager.NodeListCount; i++)
-				{
-					var list = menu->UldManager.NodeList[i]->GetAsAtkComponentList();
-					if (list != null && list->ListLength > max)
-						max = list->ListLength;
-				}
-				count = max;
-				return count > 0;
-			}
-			catch { return false; }
-		}
-
-		/// <summary>
-		/// Determines which mode DeepDungeonSaveData is currently showing by matching its
-		/// instruction text against localized Addon rows 10463/10464/10465
-		/// (load / reset / disband fixed party). Returns Unknown when undecidable.
-		/// </summary>
-		public static unsafe DeepDungeonSaveDataMode GetSaveDataMode()
-		{
-			try
-			{
-				if (!TryGetAddon("DeepDungeonSaveData", out var save) || !save->IsAddonAndNodesReady())
-					return DeepDungeonSaveDataMode.Unknown;
-
-				var texts = new List<string>();
-				CollectNodeTexts(save->UldManager.NodeList, save->UldManager.NodeListCount, texts);
-
-				var hasReset = texts.Any(t => TextsEqual(t, GetLocalizedAddonText(ResetSavePromptAddonRowId)));
-				var hasDisband = texts.Any(t => TextsEqual(t, GetLocalizedAddonText(DisbandSavePromptAddonRowId)));
-				var hasLoad = texts.Any(t => TextsEqual(t, GetLocalizedAddonText(LoadSavePromptAddonRowId)));
-
-				if (hasReset) return DeepDungeonSaveDataMode.Reset;
-				if (hasDisband) return DeepDungeonSaveDataMode.Disband;
-				if (hasLoad) return DeepDungeonSaveDataMode.Load;
-				return DeepDungeonSaveDataMode.Unknown;
-			}
-			catch { return DeepDungeonSaveDataMode.Unknown; }
-		}
-
-		private static string GetLocalizedAddonText(uint rowId)
-		{
-			try
-			{
-				return Service.DataManager
-					.GetExcelSheet<Lumina.Excel.Sheets.Addon>()?
-					.GetRow(rowId)
-					.Text
-					.ExtractText() ?? string.Empty;
-			}
-			catch { return string.Empty; }
-		}
-
-		private static unsafe void CollectNodeTexts(AtkResNode** nodes, int count, List<string> texts, int depth = 0)
-		{
-			if (nodes == null || depth > 6) return;
-			for (var i = 0; i < count; i++)
-			{
-				var node = nodes[i];
-				if (node == null) continue;
-				if (node->Type == NodeType.Text)
-					texts.Add(((AtkTextNode*)node)->NodeText.ExtractText().Trim());
-				else if ((int)node->Type >= 1000)
-				{
-					var component = node->GetAsAtkComponentNode()->Component;
-					if (component != null && component->UldManager.NodeList != null)
-						CollectNodeTexts(component->UldManager.NodeList, component->UldManager.NodeListCount, texts, depth + 1);
-				}
-			}
-		}
-
-		private static bool TextsEqual(string? actual, string? expected) =>
-			!string.IsNullOrWhiteSpace(actual) && !string.IsNullOrWhiteSpace(expected) &&
-			string.Equals(actual.Trim(), expected.Trim(), StringComparison.Ordinal);
-
-		private static string NormalizeMenuLabel(string text)
-		{
-			var chars = text.Where(c => !char.IsWhiteSpace(c) &&
-				c is not ('「' or '」' or '『' or '』' or '"' or '\'' or '“' or '”' or '‘' or '’' or '《' or '》')).ToArray();
-			return new string(chars);
-		}
-
-		private static bool LooksLikeGearLine(string text) =>
-			Regex.IsMatch(text, @"[+＋]\s*\d+\s*$");
 
 	}
 }

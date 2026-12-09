@@ -118,10 +118,8 @@ namespace DeepDungeon.Fsd.Dalamud.Runtime.Helpers
                             continue;
                     }
 
-                    if (predicate != null && !predicate(bnpc))
-                        continue;
-
-                    if (bnpc.CurrentHp > bestHp)
+                    // Only a better-ranked candidate needs the native sight check.
+                    if (bnpc.CurrentHp > bestHp && (predicate == null || predicate(bnpc)))
                     {
                         bestHp = bnpc.CurrentHp;
                         best = bnpc;
@@ -132,7 +130,7 @@ namespace DeepDungeon.Fsd.Dalamud.Runtime.Helpers
             return best;
         }
 
-        // Optional BMR arena data is sampled by the caller, not queried inside the object scan.
+        // Encounter arena data is sampled by the caller, not queried inside the object scan.
         public static IBattleChara? PickBossTarget(Vector2 center, Func<IBattleChara, bool>? predicate)
         {
             var player = Service.LocalPlayer;
@@ -178,29 +176,46 @@ namespace DeepDungeon.Fsd.Dalamud.Runtime.Helpers
                     global::Dalamud.Game.ClientState.Objects.Enums.BattleNpcSubKind.Combatant ||
                 predicate != null && !predicate(npc)) return false;
             var delta = new Vector2(npc.Position.X - playerPosition.X, npc.Position.Z - playerPosition.Z);
-            // Select across the boss room so BMR can approach an add outside the current spell range.
+            // Select across the boss room so navigation can approach an add outside the current spell range.
             if (delta.LengthSquared() > 60 * 60) return false;
             var native = (Character*)npc.Address;
             return native != null && native->InCombat;
         }
 
-		public static unsafe IBattleChara? PickAggroedHostile(float range, out bool withinRange, ulong preferredGameObjectId = 0,
-			Func<IBattleChara, bool>? predicate = null)
+        public static unsafe IBattleChara? PickExcludedAggroTarget(RunContext? context, Func<IBattleChara, bool> allowed)
+        {
+            if (context?.FarmingPlan?.Mode != FarmingMode.DeepProgression)
+                return null;
+
+            var uiState = UIState.Instance();
+            if (uiState == null)
+                return null;
+
+            var hater = &uiState->Hater;
+            var count = Math.Clamp(hater->HaterCount, 0, 32);
+            IBattleChara? best = null;
+            for (int i = 0; i < count; i++)
+            {
+                var id = hater->Haters[i].EntityId;
+                if (id == 0 || Service.GameObjects.SearchByEntityId(id) is not IBattleNpc npc ||
+                    npc is not { IsTargetable: true, IsDead: false, CurrentHp: > 0 } ||
+                    (global::Dalamud.Game.ClientState.Objects.Enums.BattleNpcSubKind)npc.SubKind !=
+                        global::Dalamud.Game.ClientState.Objects.Enums.BattleNpcSubKind.Combatant ||
+                    !context.IsPullExcluded(npc))
+                    continue;
+
+                if (best != null && (npc.CurrentHp > best.CurrentHp ||
+                    npc.CurrentHp == best.CurrentHp && npc.GameObjectId >= best.GameObjectId))
+                    continue;
+
+                if (allowed(npc))
+                    best = npc;
+            }
+            return best;
+        }
+
+		public static unsafe IBattleChara? PickNearestAggroedHostile(Func<IBattleChara, bool> predicate)
 		{
-			withinRange = false;
-			var selected = PickAggroedHostileCore(preferredGameObjectId, out var selectedDist, predicate);
-			if (selected == null)
-				return null;
-
-			withinRange = selectedDist <= range * range;
-			return selected;
-		}
-
-		private static unsafe IBattleChara? PickAggroedHostileCore(ulong preferredGameObjectId, out float selectedDist,
-			Func<IBattleChara, bool>? predicate = null)
-		{
-			selectedDist = 0f;
-
 			var player = Service.LocalPlayer;
 			if (player == null)
 				return null;
@@ -227,8 +242,6 @@ namespace DeepDungeon.Fsd.Dalamud.Runtime.Helpers
 			if (aggroCount == 0)
 				return null;
 
-			IBattleChara? preferred = null;
-			float preferredDist = 0f;
 			IBattleChara? nearest = null;
 			float nearestDist = float.MaxValue;
 
@@ -238,8 +251,7 @@ namespace DeepDungeon.Fsd.Dalamud.Runtime.Helpers
 				    || obj.ObjectKind != global::Dalamud.Game.ClientState.Objects.Enums.ObjectKind.BattleNpc
 				    || (global::Dalamud.Game.ClientState.Objects.Enums.BattleNpcSubKind)obj.SubKind != global::Dalamud.Game.ClientState.Objects.Enums.BattleNpcSubKind.Combatant
 				    || !bnpc.IsTargetable
-				    || bnpc.IsDead
-				    || (predicate != null && !predicate(bnpc)))
+				    || bnpc.IsDead)
 				{
 					continue;
 				}
@@ -261,26 +273,14 @@ namespace DeepDungeon.Fsd.Dalamud.Runtime.Helpers
 				var dz = bnpc.Position.Z - player.Position.Z;
 				var distSq = dx * dx + dz * dz;
 
-				if (preferredGameObjectId != 0 && bnpc.GameObjectId == preferredGameObjectId)
-				{
-					preferred = bnpc;
-					preferredDist = distSq;
-					break;
-				}
+				if (distSq >= nearestDist || !predicate(bnpc))
+					continue;
 
-				if (distSq < nearestDist)
-				{
-					nearest = bnpc;
-					nearestDist = distSq;
-				}
+				nearest = bnpc;
+				nearestDist = distSq;
 			}
 
-			var selected = preferred ?? nearest;
-			if (selected == null)
-				return null;
-
-			selectedDist = preferred != null ? preferredDist : nearestDist;
-			return selected;
+			return nearest;
 		}
 
 		public static IBattleChara? GetBattleCharaByGameObjectId(ulong targetId)

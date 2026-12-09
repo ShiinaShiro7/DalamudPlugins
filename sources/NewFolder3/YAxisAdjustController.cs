@@ -25,6 +25,15 @@ internal sealed unsafe class YAxisAdjustController : IDisposable
     private float _overlayOffset = float.NaN;
     private string _overlayLabel = string.Empty;
 
+    internal float ActualYOffset
+    {
+        get
+        {
+            float offset = _configuration.MovementYSubtract;
+            return _hook is { IsEnabled: true } && float.IsFinite(offset) ? Math.Clamp(offset, -15f, 15f) : 0f;
+        }
+    }
+
     public YAxisAdjustController(Configuration configuration, IObjectTable objects, IPartyList party, IPluginLog log)
     {
         _configuration = configuration;
@@ -143,7 +152,7 @@ internal sealed unsafe class YAxisAdjustController : IDisposable
 
     public void DrawSettings()
     {
-        ImGui.Text("坐标Y轴偏移");
+        ImGui.Text("座标Y轴偏移");
         float offset = _configuration.MovementYSubtract;
         if (ImGui.SliderFloat("米##YAxis", ref offset, -15f, 15f, "%.1f"))
             SetOffset(offset);
@@ -155,7 +164,7 @@ internal sealed unsafe class YAxisAdjustController : IDisposable
         ImGui.Spacing();
 
         bool automatic = _configuration.AutoYAxisAdjustment;
-        if (ImGui.Checkbox("於深宫自动设置偏移", ref automatic))
+        if (ImGui.Checkbox("于深宫自动设置偏移", ref automatic))
         {
             _configuration.AutoYAxisAdjustment = automatic;
             _lastPolicyRevision = -1;
