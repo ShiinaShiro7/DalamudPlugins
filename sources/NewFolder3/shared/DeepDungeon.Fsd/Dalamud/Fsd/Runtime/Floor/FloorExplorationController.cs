@@ -505,7 +505,7 @@ bool primaryOwnsOperation = true)
     private static bool IsNonCombatFloorWork(FloorObjectiveKind kind) => kind is
         FloorObjectiveKind.OpenVisibleBandedChest or FloorObjectiveKind.OpenPlannedChest or
         FloorObjectiveKind.CompleteKnownHoard or FloorObjectiveKind.DiscoverHoard or
-        FloorObjectiveKind.FindPassage or FloorObjectiveKind.EnterPassage;
+        FloorObjectiveKind.EnterPassage;
 
     internal unsafe void UpdateFloorActive(InstanceContentDeepDungeon* dd)
     {
@@ -1102,7 +1102,7 @@ bool primaryOwnsOperation = true)
             if (dispatchReady)
             {
                 var reliefDispatched = TryDispatchFloorStone(stone, dd, dd->DeepDungeonId == 2
-                    ? "silver overcap relief (HoH magicite)" : "silver overcap relief (serenity incense)",
+                    ? "silver overcap relief (HoH magicite)" : $"silver overcap relief (incense type {stone})",
                     FloorItemUsePurpose.SilverChestOvercap);
                 if (reliefDispatched)
                 {

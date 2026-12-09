@@ -68,11 +68,15 @@ internal sealed partial class FloorExplorationController
                 ? FindAvailableHohMagicite(dd) : (byte)0;
         }
         if (dd->DeepDungeonId != 4) return 0;
-        if (HasLocalPlayerStatus(PtSerenityIncenseStatusId)) return 0;
-
-        var decision = SilverChestOvercapPolicy.Decide(Coord.SiteSearchBoundary.ReadStoneCount(dd),
-            GetStoneCountAvailableForFloorUse(3) > 0,
-            DeepDungeonFloorItemUsePolicy.CanUsePtIncense(dd->DeepDungeonBanId));
-        return decision == SilverChestOvercapDecision.UseSerenityIncense ? (byte)3 : (byte)0;
+        if (!DeepDungeonFloorItemUsePolicy.CanUsePtIncense(dd->DeepDungeonBanId)) return 0;
+        // Real players burn one incense to make room rather than walk away.
+        // Serenity is preferred since its buff is a genuine gain, but not when
+        // already active; otherwise any incense frees a shared slot just as well.
+        if (!HasLocalPlayerStatus(PtSerenityIncenseStatusId) && GetStoneCountAvailableForFloorUse(3) > 0)
+            return 3;
+        for (byte typeId = 1; typeId <= 5; typeId++)
+            if (typeId != 3 && GetStoneCountAvailableForFloorUse(typeId) > 0)
+                return typeId;
+        return 0;
     }
 }
