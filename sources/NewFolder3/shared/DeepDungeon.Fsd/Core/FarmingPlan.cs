@@ -46,7 +46,7 @@ public sealed record FarmingPlan(
                 ? "强化／陶片玩法至少选择银箱或铜箱。"
             : !FarmingTargetPolicy.IsValid(mode, new(hoard, gold, silver, bronze))
                 ? "此模式的宝藏／宝箱选项不兼容。"
-            : mode == FarmingMode.DeepProgression && (saveUse != SaveUse.Create || !validProgressionStart)
+            : mode == FarmingMode.DeepProgression && saveUse == SaveUse.Create && !validProgressionStart
                 ? "深层攻略起点与地宫设置不符。"
             : mode == FarmingMode.Hoard && saveUse == SaveUse.Create && startFloor is not (21 or 31)
                 ? "目前固定层段挖宝支持 PT 21–30、31–40。"
@@ -116,18 +116,29 @@ public static class PreparedSavePolicy
 {
     public static bool TryResolve(IReadOnlyList<SaveSlotSnapshot> slots,
         SaveSlotSnapshot? pinned, bool reusable, int? expectedFloor,
-        out SaveSlotSnapshot source, out string error, int? requiredSlot = null, int maxFloor = 100)
+        out SaveSlotSnapshot source, out string error, int? requiredSlot = null, int maxFloor = 100,
+        string? jobFilter = null)
     {
         source = default;
         error = string.Empty;
         int terminalEntry = Math.Max(1, maxFloor - 9);
         int occupied = 0;
         bool managed = requiredSlot.HasValue && !reusable;
+        bool filterByJob = !managed && !string.IsNullOrEmpty(jobFilter);
         foreach (var slot in slots)
-            if (!slot.Empty && (!managed || slot.Index == requiredSlot.GetValueOrDefault())) { source = slot; occupied++; }
+        {
+            if (slot.Empty || managed && slot.Index != requiredSlot.GetValueOrDefault()) continue;
+            if (filterByJob && (!slot.Enterable ||
+                !slot.Identity.Contains(jobFilter!, StringComparison.Ordinal))) continue;
+            source = slot;
+            occupied++;
+        }
         if (occupied != 1)
             error = managed ? "本任务管理的存盘不存在或槽位数据不唯一；已停止，不会改选其他存盘。"
-                : occupied == 0 ? "请先准备一个存盘。" : "使用既有存盘要求有且只有一个存盘；请自行整理后重试。";
+                : filterByJob
+                    ? occupied == 0 ? "没有找到当前职业的可入场存盘（失败／已完成的存盘不可入场）。"
+                        : "匹配当前职业的存盘不唯一；请自行整理后重试。"
+                    : occupied == 0 ? "请先准备一个存盘。" : "使用既有存盘要求有且只有一个存盘；请自行整理后重试。";
         else if (source.Index < 0)
             error = "无法识别来源槽位。";
         else if (!source.Enterable)

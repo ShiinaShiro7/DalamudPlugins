@@ -281,7 +281,16 @@ internal sealed class FarmingScenario(FarmingSession session) : IScenario
             }
             if (session.Plan.SaveUse == SaveUse.Prepared || session.OwnedSlot >= 0)
             {
-                var source = session.PrepareSource();
+                bool needsJobMatch = session.Plan.Mode == FarmingMode.DeepProgression &&
+                    session.Plan.SaveUse == SaveUse.Prepared && session.OwnedSlot < 0;
+                string? jobName = needsJobMatch ? CurrentJobName() : null;
+                if (needsJobMatch && jobName == null)
+                {
+                    ctx.StatusLine = "无法读取当前职业，无法匹配既有存盘。";
+                    ctx.StatusIsError = true;
+                    return false;
+                }
+                var source = session.PrepareSource(jobName);
                 _entry = new(_dungeon, source.ExpectedFloor ?? 0, prepared: source);
             }
             else
@@ -306,6 +315,12 @@ internal sealed class FarmingScenario(FarmingSession session) : IScenario
             ctx.StatusLine = "入场来源未由本任务创建；停止自动化，请手动退本。";
             ctx.StatusIsError = true;
             return false;
+        }
+        if (!_creatingSave && session.OwnedSlot < 0 &&
+            session.Plan.Mode == FarmingMode.DeepProgression && session.Plan.SaveUse == SaveUse.Prepared)
+        {
+            session.BindCreatedSave(entry.Slot);
+            Service.Log.Info($"[Farming] Prepared progression source bound: slot={entry.Slot}, floor={entry.Floor}");
         }
         if (session.ConfirmResume is { } confirmResume)
         {
@@ -349,6 +364,18 @@ internal sealed class FarmingScenario(FarmingSession session) : IScenario
     }
 
     internal FarmingSession Session => session;
+    private static string? CurrentJobName()
+    {
+        try
+        {
+            if (Service.LocalPlayer is not { } player) return null;
+            var row = player.ClassJob.ValueNullable;
+            if (!row.HasValue) return null;
+            var name = row.Value.Name.ExtractText().Trim();
+            return name.Length > 0 ? name : null;
+        }
+        catch { return null; }
+    }
     private static string DungeonShortLabel(uint dungeonId) => dungeonId switch
     {
         1 => "死宫",

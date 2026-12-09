@@ -82,6 +82,27 @@ internal partial class FsdEngine
             ImGui.TextWrapped("准备1份较多跳层松杜香的任意起点层存盘");
         else if (effectiveMode == FarmingMode.HoardDiscovery)
             ImGui.TextWrapped("准备1份有至少1个感知宝藏的任意起点层存盘");
+        else if (effectiveMode == FarmingMode.DeepProgression)
+        {
+            var progressionPreferences = settings.GetPreferences(_configuration, FarmingMode.DeepProgression);
+            bool usePrepared = progressionPreferences.UsePreparedSave;
+            if (ImGui.Checkbox("从已有存盘开始##fsdPreparedSave", ref usePrepared))
+            {
+                progressionPreferences.UsePreparedSave = usePrepared;
+                _configuration.Save();
+                _farmingError = null;
+            }
+            ImGui.SameLine();
+            ImGui.TextDisabled("(?)");
+            if (ImGui.IsItemHovered())
+            {
+                ImGui.BeginTooltip();
+                ImGui.PushTextWrapPos(ImGui.GetFontSize() * 32f);
+                ImGui.TextUnformatted("自动识别并选择当前职业的可入场存盘继续攀登，而不是从第1层新建。要求匹配存盘有且只有一个。攻略失败时不会删除该存盘，任务停止。");
+                ImGui.PopTextWrapPos();
+                ImGui.EndTooltip();
+            }
+        }
         ImGui.EndDisabled();
     }
 
@@ -209,7 +230,8 @@ internal partial class FsdEngine
             return new FsdControlResult(false, "妖宫受控采集已移除。");
         var effectiveMode = pt ? settings.Mode : FarmingMode.DeepProgression;
         var p = settings.GetPreferences(_configuration, effectiveMode);
-        bool prepared = effectiveMode is FarmingMode.Aetherpool or FarmingMode.HoardDiscovery;
+        bool prepared = effectiveMode is FarmingMode.Aetherpool or FarmingMode.HoardDiscovery ||
+            effectiveMode == FarmingMode.DeepProgression && p.UsePreparedSave;
         int startFloor = effectiveMode == FarmingMode.DeepProgression ? 1 : _fsfScenarioIndex == 0 ? 21 : 31;
         var farming = new FsdFarmingRequest(effectiveMode, prepared ? SaveUse.Prepared : SaveUse.Create,
             startFloor, p.Cycles, p.Infinite,

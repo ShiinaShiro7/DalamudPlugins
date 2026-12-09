@@ -48,10 +48,11 @@ internal partial class FsdEngine
     {
         var checkpoint = JsonSerializer.Deserialize<ProgressionCheckpoint>(File.ReadAllBytes(_checkpointPath));
         if (checkpoint is not { Character: > 0, CompletedCycles: >= 0, Failures: >= 0,
-                Plan: { Mode: FarmingMode.DeepProgression, SaveUse: SaveUse.Create, DungeonId: 1 or 2 or 4,
+                Plan: { Mode: FarmingMode.DeepProgression, DungeonId: 1 or 2 or 4,
                     TargetCycles: > 0, HoldAfterClear: false, StopAfterFloor: null },
                 Slot: { Index: >= 0, Empty: false, Enterable: true, RowFingerprint.Length: 64 },
                 SettingsFingerprint.Length: 64 } ||
+            checkpoint.Plan.SaveUse is not (SaveUse.Create or SaveUse.Prepared) ||
             checkpoint.Slot.StartFloor <= checkpoint.Plan.StartFloor ||
             checkpoint.Slot.StartFloor > checkpoint.Plan.TerminalEntryFloor ||
             checkpoint.Slot.StartFloor % 10 != 1 ||

@@ -49,10 +49,15 @@ internal sealed class FarmingSession(FarmingPlan plan, int ownedSlot = -1)
         return true;
     }
 
-    public PreparedSaveBinding PrepareSource()
+    public PreparedSaveBinding PrepareSource(string? jobFilter = null)
     {
-        Source.ConfigureForEntry(Plan.ReusesSave, Plan.SaveUse == SaveUse.Prepared ? null : NextFloor,
+        bool progressionPrepared = Plan.Mode == FarmingMode.DeepProgression && Plan.SaveUse == SaveUse.Prepared;
+        int? expectedFloor = Plan.SaveUse == SaveUse.Prepared
+            ? progressionPrepared && OwnedSlot >= 0 ? NextFloor : null
+            : NextFloor;
+        Source.ConfigureForEntry(Plan.ReusesSave, expectedFloor,
             OwnedSlot >= 0 ? OwnedSlot : null, Plan.MaxFloor);
+        Source.JobFilter = progressionPrepared ? jobFilter : null;
         return Source;
     }
 
@@ -84,6 +89,7 @@ internal sealed class PreparedSaveBinding
     public int? ExpectedFloor { get; private set; }
     public int? RequiredSlot { get; private set; }
     public int MaxFloor { get; private set; }
+    public string? JobFilter { get; set; }
     public bool RequireCheckpointMatch { get; private set; }
     public string Description => Pinned is { } value ? $"存盘 {value.Index + 1}，起点 {value.StartFloor} 层" : "唯一存盘待读取";
 
@@ -109,7 +115,7 @@ internal sealed class PreparedSaveBinding
     public bool Observe(IReadOnlyList<SaveSlotSnapshot> slots, out SaveSlotSnapshot source, out string error)
     {
         if (!PreparedSavePolicy.TryResolve(slots, Reusable ? Pinned : null, Reusable,
-                ExpectedFloor, out source, out error, RequiredSlot, MaxFloor)) return false;
+                ExpectedFloor, out source, out error, RequiredSlot, MaxFloor, JobFilter)) return false;
         if (RequireCheckpointMatch && source != Pinned)
         {
             error = "存盘内容与暂停时的纪录不符，无法继续。";
