@@ -18,7 +18,7 @@ using NativeActionType = FFXIVClientStructs.FFXIV.Client.Game.ActionType;
 // Boss：固定时间轴排班减伤 + 按Boss压力分档治疗 + 真眼DoT维护 + RSR式能力技织入。
 // 小怪：第一二波定式连招+三技能收尾；第三波 AutoDuty 主导，脑只清漏网。
 // 走位：Boss 阶段开 MP 智能走位，非 Boss 关闭；退出恢复原设置。
-[MechanicScript("青魔手机", [1044u], "blu.combat.brain.001", "1.0.0", "ShiinaShiro7", "青魔单刷魔导城全自动战斗脑")]
+[MechanicScript("青魔手机", [1044u], "blu.combat.brain.001", "1.0.1", "ShiinaShiro7", "青魔单刷魔导城全自动战斗脑")]
 public sealed class BluCombatBrainScript : MasterPlayerScript
 {
     // ================= 技能 ID =================
@@ -107,6 +107,9 @@ public sealed class BluCombatBrainScript : MasterPlayerScript
     private DateTime gaiusStack2HitAt = DateTime.MinValue;
     private bool neroAddSurecastUsed; // 小怪击退沉稳一次性标记
     private DateTime neroAddsFirstSeenAt = DateTime.MinValue; // 小怪首次出现时刻
+    private bool neroCenterCaptured;   // 尼禄中心点已捕获（=本体开场站位，即场地中心）
+    private System.Numerics.Vector3 neroCenterPos;
+    private bool neroAddsSeen;         // 本次尼禄战小怪已出现过（出现过之后不再提前钉）
 
     // ================= Boss 时间轴 =================
     // 排班类型：对每一次被监视的大伤害读条，指定应对。
@@ -1113,6 +1116,8 @@ public sealed class BluCombatBrainScript : MasterPlayerScript
         neroTb1HitAt = DateTime.MinValue;
         neroAddSurecastUsed = false;
         neroAddsFirstSeenAt = DateTime.MinValue;
+        neroCenterCaptured = false;
+        neroAddsSeen = false;
         gaiusPostStackHealDone = false;
         gaiusPostStackHealStarted = false;
         gaiusStack2HitAt = DateTime.MinValue;
@@ -1123,17 +1128,45 @@ public sealed class BluCombatBrainScript : MasterPlayerScript
 
     private void TickAddPin(IBattleChara player, Stage stage, bool inCombat)
     {
+        // 中心点跟踪：持续记录尼禄本体位置——召唤读条时他必在场地中心，
+        // 小怪出现时即冻结为钉点（开场站位并非中心，不能开战时捕获）
+        if (stage == Stage.Nero && inCombat && !neroAddsSeen)
+        {
+            var nero0 = EnemiesNear(player.Position, 60f).FirstOrDefault(o => o is IBattleNpc npc
+                && (npc.NameId == NpcNero || npc.DataId == NpcNero));
+            if (nero0 != null)
+            {
+                neroCenterPos = nero0.Position;
+                neroCenterCaptured = true;
+            }
+        }
         var addsAlive = stage == Stage.Nero && inCombat && EnemiesNear(player.Position, 60f)
             .Any(o => o is IBattleNpc { IsTargetable: true, IsDead: false } npc
                 && npc.NameId != NpcNero && npc.DataId != NpcNero
                 && npc.NameId != NpcPhantom && npc.DataId != NpcPhantom);
-        if (addsAlive)
+        if (addsAlive && !neroAddsSeen)
+        {
+            neroAddsSeen = true;
+            if (addPinGoal != null) // 预钉位置可能偏——按召唤完成后的本体位置重建
+            {
+                SafeZone.Remove(addPinGoal.Value);
+                addPinGoal = null;
+            }
+        }
+        // 提前钉：死刑#1命中后8s（≈分摊#1落地、召唤读条窗口）即钉场地中心，等小怪爬全场；
+        // 小怪出现后维持；小怪清空解除。小怪见过一次后不再提前钉（第二波已被输出压没，
+        // 若真出现 addsAlive 仍会重新触发钉）。
+        var stackWindowOpen = neroTb1HitAt != DateTime.MinValue
+            && (DateTime.Now - neroTb1HitAt).TotalSeconds >= 8;
+        var pinWanted = stage == Stage.Nero && inCombat && neroCenterCaptured
+            && (addsAlive || (stackWindowOpen && !neroAddsSeen));
+        if (pinWanted)
         {
             if (addPinGoal == null)
             {
                 addPinGoal = SafeZone.AddPersistentSafeArea(
-                    new CircleTemplate(2.0f), new StaticTransform(player.Position, 0f));
-                Log("[青魔脑] 小怪出现：原地钉住远程集火");
+                    new CircleTemplate(2.0f), new StaticTransform(neroCenterPos, 0f));
+                Log(addsAlive ? "[青魔脑] 小怪出现：中心钉住远程集火" : "[青魔脑] 分摊后预钉场地中心");
             }
         }
         else if (addPinGoal != null)
@@ -1366,6 +1399,8 @@ public sealed class BluCombatBrainScript : MasterPlayerScript
                     continue;
                 if (cooldowns.TryGetValue(wid, out var nextAt) && DateTime.UtcNow < nextAt)
                     continue;
+                if (wid == S.ShockStrike && stage == Stage.Nero && !neroAddsSeen)
+                    continue; // 轰雷预留小怪：60sCD，小怪出现前用掉=召唤时必在CD
                 if (selfRange > 0 && dist > selfRange + boss.HitboxRadius)
                     continue; // 射程不够不算失败，等贴近
                 if (wid == S.Devour && dist > 3f + boss.HitboxRadius)
