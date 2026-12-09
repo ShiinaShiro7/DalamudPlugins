@@ -10,7 +10,7 @@ internal sealed class FsdWindow : Window
     private readonly YAxisAdjustController _yAxis;
 
     public FsdWindow(FsdApplication application, YAxisAdjustController yAxis)
-        : base("你是坏孩子###NewFolder3")
+        : base("自动深宫###NewFolder3")
     {
         _application = application ?? throw new ArgumentNullException(nameof(application));
         _yAxis = yAxis ?? throw new ArgumentNullException(nameof(yAxis));
