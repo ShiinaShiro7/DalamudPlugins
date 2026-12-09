@@ -157,6 +157,7 @@ internal sealed partial class FloorExplorationController : IDisposable
         _coordPipeline = null;
         _siteDriver = null;
         _navigation = null;
+        if (_ctx != null) _ctx.OocTargetSelectionSuppressed = false;
         _ctx?.Knowledge.EndFloor(Generation);
         RunFloorStatePublisher = null;
         Objectives.Dispose();
@@ -496,6 +497,16 @@ bool primaryOwnsOperation = true)
         }
     }
 
+    // Non-combat coord work owns movement exclusively: while any of these
+    // objectives is active, out-of-combat target selection is suppressed so
+    // the rotation plugin never drags the player off a dwell point or chest.
+    // Combat objectives (FinishCombatBeforePassage/quota hunt, DefeatBoss,
+    // ActivatePassage) and idle (None) deliberately keep target selection.
+    private static bool IsNonCombatFloorWork(FloorObjectiveKind kind) => kind is
+        FloorObjectiveKind.OpenVisibleBandedChest or FloorObjectiveKind.OpenPlannedChest or
+        FloorObjectiveKind.CompleteKnownHoard or FloorObjectiveKind.DiscoverHoard or
+        FloorObjectiveKind.FindPassage or FloorObjectiveKind.EnterPassage;
+
     internal unsafe void UpdateFloorActive(InstanceContentDeepDungeon* dd)
     {
         // Ordinary floors execute the current committed work.
@@ -552,13 +563,16 @@ bool primaryOwnsOperation = true)
                 evidence,
                 boundary,
                 passageActorPos);
+            if (_ctx != null)
+                _ctx.OocTargetSelectionSuppressed = IsNonCombatFloorWork(_coordPipeline?.CurrentObjective
+                    ?? FloorObjectiveKind.None);
             if (takeoverChanged)
             {
                 RecordReplayEvent("coord-takeover", new
                 {
                     floor = this.Floor,
                     active = true,
-                    op = _coordPipeline.CurrentObjective.ToString(),
+                    op = _coordPipeline!.CurrentObjective.ToString(),
                     nav = _navBackend
                 });
             }
@@ -1002,8 +1016,21 @@ bool primaryOwnsOperation = true)
             floor = this.Floor,
             floorGeneration = this.Generation,
             entityId = attempt.EntityId,
-            stoneRowId
+            stoneRowId,
+            magicite = ReadMagiciteSnapshot(dd)
         });
+    }
+
+    // Diagnostic snapshot of the raw incense/magicite array — settles which
+    // type ids PT actually uses (the 3/4/5 hypothesis) from real runs.
+    private static unsafe int[] ReadMagiciteSnapshot(InstanceContentDeepDungeon* dd)
+    {
+        if (dd == null) return Array.Empty<int>();
+        var stones = dd->Magicite;
+        var result = new int[stones.Length];
+        for (int i = 0; i < stones.Length; i++)
+            result[i] = stones[i];
+        return result;
     }
 
     private unsafe bool CanClearChestOvercap(ChestInteractionAttempt attempt)
@@ -1011,7 +1038,12 @@ bool primaryOwnsOperation = true)
         if (_scopeDd == null) return false;
         if (attempt.PendingGoldOvercapSlotIndex is { } slot)
             return CanUseGoldOvercapRelief(slot, _scopeDd);
-        return attempt.PendingSilverOvercapStoneRowId.HasValue && SelectSilverOvercapStone(_scopeDd) != 0;
+        // The relief circuit breaker joins the unblock decision: once two burn
+        // dispatches failed to free a slot, the chest stays blacklisted for the
+        // rest of the floor instead of oscillating retry → fail → retry.
+        return attempt.PendingSilverOvercapStoneRowId.HasValue &&
+            attempt.SilverOvercapReliefAttempts < 2 &&
+            SelectSilverOvercapStone(_scopeDd) != 0;
     }
 
     private unsafe bool CanUseGoldOvercapRelief(uint slot, InstanceContentDeepDungeon* dd) =>
@@ -1053,12 +1085,41 @@ bool primaryOwnsOperation = true)
                 return Coord.ChestOvercapProgress.Ready;
             }
             if (itemPending) return Coord.ChestOvercapProgress.Waiting;
+            if (attempt.SilverOvercapReliefAttempts >= 2)
+            {
+                RecordReplayEvent("silver-chest-overcap-relief-exhausted", new
+                {
+                    floor = this.Floor,
+                    entityId = attempt.EntityId,
+                    stoneRowId = attempt.PendingSilverOvercapStoneRowId,
+                    reliefAttempts = attempt.SilverOvercapReliefAttempts,
+                    magicite = ReadMagiciteSnapshot(dd)
+                });
+                return Coord.ChestOvercapProgress.PolicySkipped;
+            }
             byte stone = SelectSilverOvercapStone(dd);
             if (stone == 0) return Coord.ChestOvercapProgress.PolicySkipped;
-            if (dispatchReady && TryDispatchFloorStone(stone, dd, dd->DeepDungeonId == 2
+            if (dispatchReady)
+            {
+                var reliefDispatched = TryDispatchFloorStone(stone, dd, dd->DeepDungeonId == 2
                     ? "silver overcap relief (HoH magicite)" : "silver overcap relief (serenity incense)",
-                    FloorItemUsePurpose.SilverChestOvercap) && dd->DeepDungeonId == 2)
-                _magiciteAwaitingRelease = true;
+                    FloorItemUsePurpose.SilverChestOvercap);
+                if (reliefDispatched)
+                {
+                    attempt.SilverOvercapReliefAttempts++;
+                    RecordReplayEvent("silver-chest-overcap-relief-dispatched", new
+                    {
+                        floor = this.Floor,
+                        entityId = attempt.EntityId,
+                        stoneRowId = attempt.PendingSilverOvercapStoneRowId,
+                        stone,
+                        reliefAttempt = attempt.SilverOvercapReliefAttempts,
+                        magicite = ReadMagiciteSnapshot(dd)
+                    });
+                    if (dd->DeepDungeonId == 2)
+                        _magiciteAwaitingRelease = true;
+                }
+            }
         }
 
         return Coord.ChestOvercapProgress.Waiting;

@@ -104,6 +104,20 @@ internal sealed class CombatAssistPolicy
             var player = Service.LocalPlayer;
             if (player == null || player.IsDead) return;
             bool inCombat = Service.Condition[ConditionFlag.InCombat];
+            // Coord floor work owns movement: while a non-combat objective op
+            // (chest/hoard dwell/site travel) is active, never select an
+            // out-of-combat target — the rotation plugin would chase it and
+            // drag the player off the work. Self-defense once actually in
+            // combat is untouched, as are combat objectives and idle floors.
+            if (context.OocTargetSelectionSuppressed && !inCombat && !isBossFloor)
+            {
+                if (SelectedId != 0 && Service.TargetManager.Target?.GameObjectId == SelectedId)
+                    Service.TargetManager.Target = null;
+                SelectedId = 0;
+                _decision = default;
+                status = "suppressed: coord floor work active";
+                return;
+            }
             float range = GetEngageRange();
             var choice = SelectAttack(new(context, isBossFloor, inCombat, passageOpen, range,
                 context.Encounters.Read().Encounter), player.Position);

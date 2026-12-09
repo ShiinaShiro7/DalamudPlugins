@@ -113,6 +113,13 @@ namespace DeepDungeon.Fsd.Dalamud.Runtime
     internal bool IsNewCombatTargetAllowed(IBattleChara target) =>
         !IsPullExcluded(target) || Floor.EnemyChaseHelper.IsAggroedToPlayer(target.GameObjectId);
 
+    // Published by the floor exploration controller while non-combat coord work
+    // (chest interaction, hoard dwell, site travel) owns movement: combat assist
+    // must not hand the rotation plugin an out-of-combat target to chase, or its
+    // movement drags the player off the work. In-combat self-defense and combat
+    // objectives (quota hunt, boss, finish-combat) are never suppressed.
+    internal bool OocTargetSelectionSuppressed { get; set; }
+
 	public void Cancel()
 	{
 		try { CancellationSource.Cancel(); } catch { }

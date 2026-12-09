@@ -32,6 +32,10 @@ namespace DeepDungeon.Fsd.Dalamud
 		internal bool AcceptanceRecorded;
 		internal uint? PendingGoldOvercapSlotIndex;
 		internal uint? PendingSilverOvercapStoneRowId;
+		// Silver overcap relief circuit breaker: counts serenity burn dispatches
+		// for THIS chest. Survives op retirement because the driver rebinds the
+		// same attempt object — two failed burns blacklist the chest for the floor.
+		internal int SilverOvercapReliefAttempts;
 		// Bounded dispatch telemetry: every boundary call counts; only the
 		// throttled logs sample the expensive player-state description.
 		internal int InteractionCallCount;
