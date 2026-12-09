@@ -1159,6 +1159,7 @@ bool primaryOwnsOperation = true)
         var passageOpen = _ctx?.Duty.PassageOpen == true;
         return snapshot.CanAttemptPomanderUse &&
                snapshot.BandedEnabled &&
+               !snapshot.IntuitionOnlyHoard &&
                !snapshot.HasOpenedHoardThisFloor &&
                FloorsetHoardDistributionPolicy.AllowsHoardPomander(
                    snapshot.HoardOpportunity) &&
@@ -1218,6 +1219,7 @@ bool primaryOwnsOperation = true)
         {
             CanAttemptPomanderUse = CanAttemptPomanderUse(),
             BandedEnabled = SnapshotRunOptions().BandedEnabled,
+            IntuitionOnlyHoard = UsesProgressionItemPolicy,
             HasOpenedHoardThisFloor = cfk?.HoardAcquired == true,
             HoardOpportunity = DeepDungeonFloorsetTracker.GetCurrentOpportunity(dd->Floor),
             IntuitionActive = _nativeIntuitionActive,
@@ -1339,6 +1341,7 @@ bool primaryOwnsOperation = true)
         {
             CanAttemptPomanderUse = CanAttemptPomanderUse(),
             BandedEnabled = SnapshotRunOptions().BandedEnabled,
+            IntuitionOnlyHoard = UsesProgressionItemPolicy,
             HasOpenedHoardThisFloor = cfk?.HoardAcquired == true,
             FloorsetBandedCount = floorsetState.TotalHoardCount,
             HoardOpportunity = FloorsetHoardDistributionPolicy.Decide(

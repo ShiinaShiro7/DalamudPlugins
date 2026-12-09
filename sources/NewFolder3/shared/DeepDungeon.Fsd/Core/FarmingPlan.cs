@@ -65,15 +65,16 @@ public readonly record struct FarmingTargets(bool Hoard, bool Gold, bool Silver,
 
 public static class FarmingTargetPolicy
 {
-    public static bool LocksHoard(FarmingMode mode) => mode is FarmingMode.Aetherpool or FarmingMode.HoardDiscovery or FarmingMode.DeepProgression;
-    public static bool LocksGold(FarmingMode mode) => LocksHoard(mode);
-    public static bool LocksSilverBronze(FarmingMode mode) => mode is FarmingMode.HoardDiscovery or FarmingMode.DeepProgression;
+    public static bool LocksHoard(FarmingMode mode) => mode is FarmingMode.Aetherpool or FarmingMode.HoardDiscovery;
+    public static bool LocksGold(FarmingMode mode) => mode is FarmingMode.Aetherpool or FarmingMode.HoardDiscovery or FarmingMode.DeepProgression;
+    public static bool LocksSilver(FarmingMode mode) => mode is FarmingMode.HoardDiscovery or FarmingMode.DeepProgression;
+    public static bool LocksBronze(FarmingMode mode) => mode is FarmingMode.HoardDiscovery;
 
     public static FarmingTargets Constrain(FarmingMode mode, in FarmingTargets targets) => mode switch
     {
         FarmingMode.Aetherpool => new(false, false, targets.Silver || !targets.Bronze, targets.Bronze),
         FarmingMode.HoardDiscovery => new(true, false, false, false),
-        FarmingMode.DeepProgression => new(false, true, true, false),
+        FarmingMode.DeepProgression => new(targets.Hoard, true, true, targets.Bronze),
         _ => targets
     };
 

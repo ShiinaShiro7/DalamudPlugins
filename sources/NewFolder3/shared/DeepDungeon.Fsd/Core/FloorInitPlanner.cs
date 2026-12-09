@@ -37,7 +37,7 @@ namespace DeepDungeon.Fsd.Core
                     };
                 }
 
-                if (!snapshot.SightUseBlocked && snapshot.SightUsable)
+                if (!snapshot.IntuitionOnlyHoard && !snapshot.SightUseBlocked && snapshot.SightUsable)
                 {
                     return new FloorInitDecision
                     {

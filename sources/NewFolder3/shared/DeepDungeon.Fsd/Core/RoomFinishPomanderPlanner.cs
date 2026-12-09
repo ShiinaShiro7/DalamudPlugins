@@ -55,7 +55,7 @@ namespace DeepDungeon.Fsd.Core
                 };
             }
 
-            if (snapshot.SightUsable)
+            if (!snapshot.IntuitionOnlyHoard && snapshot.SightUsable)
             {
                 return new RoomFinishPomanderDecision
                 {

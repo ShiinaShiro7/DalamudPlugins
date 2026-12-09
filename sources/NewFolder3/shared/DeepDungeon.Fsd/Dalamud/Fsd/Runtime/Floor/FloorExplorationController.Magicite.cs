@@ -69,13 +69,14 @@ internal sealed partial class FloorExplorationController
         }
         if (dd->DeepDungeonId != 4) return 0;
         if (!DeepDungeonFloorItemUsePolicy.CanUsePtIncense(dd->DeepDungeonBanId)) return 0;
-        // Real players burn one incense to make room rather than walk away.
-        // Serenity is preferred since its buff is a genuine gain, but not when
-        // already active; otherwise any incense frees a shared slot just as well.
-        if (!HasLocalPlayerStatus(PtSerenityIncenseStatusId) && GetStoneCountAvailableForFloorUse(3) > 0)
-            return 3;
-        for (byte typeId = 1; typeId <= 5; typeId++)
-            if (typeId != 3 && GetStoneCountAvailableForFloorUse(typeId) > 0)
+        // Burn one incense to make room, in player preference order:
+        // fate (1) first, wit (2) second, serenity (3) last — serenity's buff
+        // is the most valuable, so it is only spent when nothing else remains.
+        for (byte typeId = 1; typeId <= 3; typeId++)
+            if (GetStoneCountAvailableForFloorUse(typeId) > 0)
+                return typeId;
+        for (byte typeId = 4; typeId <= 5; typeId++)
+            if (GetStoneCountAvailableForFloorUse(typeId) > 0)
                 return typeId;
         return 0;
     }

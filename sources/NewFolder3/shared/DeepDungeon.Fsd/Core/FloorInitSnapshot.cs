@@ -4,6 +4,7 @@ namespace DeepDungeon.Fsd.Core
     {
         public bool CanAttemptPomanderUse { get; init; }
         public bool BandedEnabled { get; init; }
+        public bool IntuitionOnlyHoard { get; init; }
         public bool HasOpenedHoardThisFloor { get; init; }
         public FloorsetHoardOpportunity HoardOpportunity { get; init; }
         public bool IntuitionActive { get; init; }

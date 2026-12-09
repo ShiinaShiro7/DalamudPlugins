@@ -125,14 +125,27 @@ internal partial class FsdEngine
         ImGui.BeginDisabled(FarmingTargetPolicy.LocksHoard(mode));
         changed = ImGui.Checkbox("探索埋藏的宝藏", ref hoard);
         ImGui.EndDisabled();
+        if (mode == FarmingMode.DeepProgression)
+        {
+            ImGui.SameLine();
+            ImGui.TextDisabled("(?)");
+            if (ImGui.IsItemHovered())
+            {
+                ImGui.BeginTooltip();
+                ImGui.PushTextWrapPos(ImGui.GetFontSize() * 32f);
+                ImGui.TextUnformatted("死灵术士模式下为轻量挖宝：每层使用一次感知宝藏魔陶器，挖出指示的宝藏；不做点位盲搜，没库存时当层不挖。");
+                ImGui.PopTextWrapPos();
+                ImGui.EndTooltip();
+            }
+        }
         ImGui.BeginDisabled(FarmingTargetPolicy.LocksGold(mode));
         changed |= ImGui.Checkbox("打开金宝箱", ref gold);
         ImGui.EndDisabled();
-        ImGui.BeginDisabled(FarmingTargetPolicy.LocksSilverBronze(mode) ||
+        ImGui.BeginDisabled(FarmingTargetPolicy.LocksSilver(mode) ||
             mode == FarmingMode.Aetherpool && silver && !bronze);
         changed |= ImGui.Checkbox("打开银宝箱", ref silver);
         ImGui.EndDisabled();
-        ImGui.BeginDisabled(FarmingTargetPolicy.LocksSilverBronze(mode) ||
+        ImGui.BeginDisabled(FarmingTargetPolicy.LocksBronze(mode) ||
             mode == FarmingMode.Aetherpool && bronze && !silver);
         changed |= ImGui.Checkbox("打开铜宝箱", ref bronze);
         ImGui.EndDisabled();

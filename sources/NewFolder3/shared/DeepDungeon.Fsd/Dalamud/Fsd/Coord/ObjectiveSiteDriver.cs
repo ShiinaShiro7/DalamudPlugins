@@ -459,7 +459,7 @@ internal sealed class ObjectiveSiteDriver : IDisposable
         var opportunity = FloorsetHoardDistributionPolicy.Decide(floorsetState, dd->Floor);
         var state = HoardEvidencePolicy.Resolve(new HoardEvidenceSnapshot
         {
-            BandedEnabled = policy.SearchHoard,
+            BandedEnabled = policy.SearchHoard || policy.IntuitionOnlyHoard,
             HoardOpenedThisFloor = fk.HoardAcquired,
             ChatSaysNoHoard = fk.ChatSaysNoHoard,
             ExactHoardObserved = exact.HasValue || fk.ObservedBandedPositions.Count > 0,
@@ -478,7 +478,8 @@ internal sealed class ObjectiveSiteDriver : IDisposable
         // ---- candidate pool: calibrated model OR the fixed fallback ----
         var candidates = new List<(int Room, string Key, Vector3 Pos, float P)>();
         var optionalProb = new Dictionary<string, double>();
-        var candidatesOn = policy.SearchHoard && !fk.HoardAcquired &&
+        var candidatesOn = policy.SearchHoard && !policy.IntuitionOnlyHoard &&
+            !fk.HoardAcquired &&
             !exact.HasValue && state == HoardEvidenceState.BlindSearch;
         if (candidatesOn)
         {
@@ -574,7 +575,7 @@ internal sealed class ObjectiveSiteDriver : IDisposable
             // Acquired/NoHoard also filters LIVE lingering indicator sites,
             // not only the physical banded chest work.
             Banded: !policy.DiscoveryOnly &&
-                (policy.SearchHoard || policy.HarvestChests) && !noHoardTerminal,
+                (policy.SearchHoard || policy.HarvestChests || policy.IntuitionOnlyHoard) && !noHoardTerminal,
             HuntMobs: true, ProbeRooms: true, Exit: true);
         var produced = ObjectiveSiteSource.Produce(
             evidence, filter, playerRoom, spawnRoom, _anchors, candidates, intel);
@@ -630,7 +631,7 @@ internal sealed class ObjectiveSiteDriver : IDisposable
             (evidence.Available &&
              Runtime.Search.BandedChestLocator.TryFindNearestAround(
                  evidence, pos, 4f, out var found) && found.HasValue);
-        if (exact.HasValue && !fk.HoardAcquired && policy.SearchHoard &&
+        if (exact.HasValue && !fk.HoardAcquired && (policy.SearchHoard || policy.IntuitionOnlyHoard) &&
             !BandedNear(exact.Value))
             produced.Add(new ObjectiveSite(
                 -2, ObjectiveSiteKind.Hoard, exactRoom ?? -1, exact.Value,

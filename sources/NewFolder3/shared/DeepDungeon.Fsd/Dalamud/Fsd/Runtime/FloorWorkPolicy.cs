@@ -14,7 +14,8 @@ internal readonly record struct FloorWorkPolicy(
     bool HarvestChests,
     bool OpenGold,
     bool OpenSilver,
-    bool OpenBronze);
+    bool OpenBronze,
+    bool IntuitionOnlyHoard = false);
 
 internal static class FloorWorkPolicyBuilder
 {
@@ -28,6 +29,10 @@ internal static class FloorWorkPolicyBuilder
         // the coffer — only its opening stays off.
         var searchHoard = options.BandedEnabled && !harvest &&
             mode != FarmingMode.DeepProgression;
+        // Deep progression opts into a light hoard mode instead: one
+        // Intuition per floor and exact-position digs, never blind probing.
+        var intuitionOnlyHoard = options.BandedEnabled && !harvest && !discoveryOnly &&
+            mode == FarmingMode.DeepProgression;
         // Progression opens configured chests along the route. Missing
         // pomanders do not create room visits or mandatory chest detours.
         var openGold = !discoveryOnly && options.OpenGold;
@@ -35,6 +40,6 @@ internal static class FloorWorkPolicyBuilder
         var openBronze = !discoveryOnly && options.OpenBronze;
         return new FloorWorkPolicy(
             searchHoard, discoveryOnly, harvest,
-            openGold, openSilver, openBronze);
+            openGold, openSilver, openBronze, intuitionOnlyHoard);
     }
 }
