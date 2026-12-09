@@ -11,7 +11,6 @@ public sealed class FsdRotationSettings
     public FsdRotationProvider Provider { get; set; } = FsdRotationProvider.Custom;
     public string CustomEnableCommand { get; set; } = string.Empty;
     public string CustomDisableCommand { get; set; } = string.Empty;
-    public bool BossFloorsOnly { get; set; }
 
     public void NormalizeProvider()
     {

@@ -114,12 +114,6 @@ internal partial class FsdEngine
         }
         if (provider < 0)
             ImGui.TextUnformatted("请重新选择自动输出插件。");
-        bool bossFloorsOnly = settings.BossFloorsOnly;
-        if (ImGui.Checkbox("只在 Boss 层打开##FsdRotationBossFloorsOnly", ref bossFloorsOnly))
-        {
-            settings.BossFloorsOnly = bossFloorsOnly;
-            _configuration.Save();
-        }
         if (settings.Provider == FsdRotationProvider.Custom)
         {
             string on = settings.CustomEnableCommand ?? string.Empty;
