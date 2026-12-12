@@ -18,7 +18,7 @@ using NativeActionType = FFXIVClientStructs.FFXIV.Client.Game.ActionType;
 // Boss：固定时间轴排班减伤 + 按Boss压力分档治疗 + 真眼DoT维护 + RSR式能力技织入。
 // 小怪：第一二波定式连招+三技能收尾；第三波 AutoDuty 主导，脑只清漏网。
 // 走位：Boss 阶段开 MP 智能走位，非 Boss 关闭；退出恢复原设置。
-[MechanicScript("青魔手机", [1044u], "blu.combat.brain.001", "1.0.1", "ShiinaShiro7", "青魔单刷魔导城全自动战斗脑")]
+[MechanicScript("青魔手机", [1044u], "blu.combat.brain.001", "1.0.3", "ShiinaShiro7", "青魔单刷魔导城全自动战斗脑")]
 public sealed class BluCombatBrainScript : MasterPlayerScript
 {
     // ================= 技能 ID =================
@@ -97,6 +97,9 @@ public sealed class BluCombatBrainScript : MasterPlayerScript
     private DateTime lockUntil = DateTime.MinValue;
     private bool lockFinalePending; // 锁定结束后需要打出的二段
     private DateTime chelonianCounterUntil = DateTime.MinValue; // 玄天武水壁反击窗口
+    private bool chelonianSkipCounter; // 盖乌斯分摊#2结界：不打二段反击（反击占1GCD会推迟分摊后即刻补水）
+    private System.DateTime chelonianHardUnlockAt = System.DateTime.MinValue; // 变形等待硬超时
+    private readonly System.Collections.Generic.HashSet<uint> phantomBreathIds = new(); // 吃到吐息DoT的分身EntityId记账
     private bool neroPostStackHealDone; // 尼禄分摊#1后固定补水一次性标记
     private bool neroPostStackHealStarted; // 补水状态机启动标记
     private DateTime neroPostStackHealExpire; // 状态机超时
@@ -790,6 +793,9 @@ public sealed class BluCombatBrainScript : MasterPlayerScript
                         lockKind = LockKind.Chelonian;
                         lockUntil = hit.HitAt.AddSeconds(0.9);
                         lockFinalePending = true;
+                        chelonianSkipCounter = stage == Stage.Gaius;
+                        if (chelonianSkipCounter)
+                            chelonianHardUnlockAt = hit.HitAt.AddSeconds(3.0);
                         Log($"[青魔脑] 玄结界 ← {hit.ActionId} 命中还有 {secs:F1}s，冻结至命中");
                         return true;
                     }
@@ -845,14 +851,40 @@ public sealed class BluCombatBrainScript : MasterPlayerScript
         lockFinalePending = false;
         if (kind == LockKind.Chelonian)
         {
+            var skipChelonianCounter = chelonianSkipCounter;
+            chelonianSkipCounter = false;
+            if (skipChelonianCounter)
+            {
+                // 盖乌斯分摊#2：不打反击，变形事件驱动——变形=伤害结算已确认吃下，
+                // 立即解封进即刻补水；未变形继续冻结等结算（任何动作都会顶掉姿态）。
+                // 硬超时兜底：减伤后伤害不足30%阈值不变形属正常，血线安全晚解封无妨
+                var transformedNow = ActionHelper.GetAdjustedActionId(S.ChelonianGate) != S.ChelonianGate;
+                if (!transformedNow && now < chelonianHardUnlockAt)
+                {
+                    lockKind = LockKind.Chelonian;
+                    lockUntil = now.AddSeconds(0.15);
+                    SetStatus("玄结界等结算确认");
+                    return;
+                }
+                Log(transformedNow ? "[青魔脑] 玄结界变形确认分摊已吃下，解封" : "[青魔脑] 玄结界等结算硬超时，解封");
+                // 解封即武装补水状态机：状态机优先于通用白风，下一帧即刻+补水启动——
+                // 原版等hit+2s触发窗口，空窗期低血白风抢GCD反把补水堵住
+                var hpPctAtRelease = player.MaxHp > 0 ? (float)player.CurrentHp / player.MaxHp : 1f;
+                if (hpPctAtRelease < 0.9f && !gaiusPostStackHealStarted && !gaiusPostStackHealDone)
+                {
+                    gaiusPostStackHealStarted = true;
+                    gaiusPostStackHealExpire = now.AddSeconds(8);
+                }
+            }
             // 承伤后技能会变形（调整 ID 变化），打出反击；未变形则跳过。
             // 注意变形条件：结界期间承受超过最大生命30%的伤害——减伤后可能达不到，属正常。
             // 开启6s反击窗口——变形可能晚于锁定结束，窗口内主循环最优先抢打
-            chelonianCounterUntil = DateTime.UtcNow.AddSeconds(1.0); // 1s不等候
+            if (!skipChelonianCounter)
+                chelonianCounterUntil = DateTime.UtcNow.AddSeconds(1.0); // 1s不等候
             var adjusted = ActionHelper.GetAdjustedActionId(S.ChelonianGate);
             if (adjusted == S.ChelonianGate)
                 Log("[青魔脑] 玄结界未变形（伤害未达30%阈值或调整ID机制不适用），无反击");
-            if (adjusted != S.ChelonianGate && CanAct(player) && CastRaw(S.ChelonianGate, player, null, true, out _))
+            if (!skipChelonianCounter && adjusted != S.ChelonianGate && CanAct(player) && CastRaw(S.ChelonianGate, player, null, true, out _))
             {
                 Log("[青魔脑] 玄天武水壁反击");
                 SetStatus("玄天武水壁反击");
@@ -1121,6 +1153,8 @@ public sealed class BluCombatBrainScript : MasterPlayerScript
         gaiusPostStackHealDone = false;
         gaiusPostStackHealStarted = false;
         gaiusStack2HitAt = DateTime.MinValue;
+        chelonianSkipCounter = false;
+        phantomBreathIds.Clear();
     }
 
     // 小怪原地钉住（原理：机制站位优先于接近跟随——AGENTS.md契约）
@@ -1323,13 +1357,19 @@ public sealed class BluCombatBrainScript : MasterPlayerScript
         // 每秒轮询当前目标StatusList的BreathOfMagic(3712)剩余时间
         // 分身阶段boss变量已=分身，天然只看当前目标。缺失(<=0)即触发——开场/打空/转场全覆盖。
         var bossHpPct = boss.MaxHp > 0 ? (float)boss.CurrentHp / boss.MaxHp : 1f;
+        // 分身识别：前两个吃到DoT的分身才续吐息——后两个分身时大威力能力技已转好，
+        // 直接秒杀，DoT跳不满纯浪费（按吃到个体记账，锥形扫到/打空重试都自然正确）
+        var targetIsPhantom = boss is IBattleNpc pbn && (pbn.NameId == NpcPhantom || pbn.DataId == NpcPhantom);
         if (DateTime.UtcNow >= nextDotPollAt)
         {
             nextDotPollAt = DateTime.UtcNow.AddSeconds(1.0);
             var st = boss.StatusList.FirstOrDefault(s => s.StatusId == 3712u);
             breathDotRemaining = st != null ? st.RemainingTime : 0f;
+            if (targetIsPhantom && breathDotRemaining > 0f)
+                phantomBreathIds.Add(boss.EntityId);
         }
         if (seq == null && bossHpPct > 0.10f && breathDotRemaining <= 10.0f
+            && !(targetIsPhantom && phantomBreathIds.Count >= 2)
             && DateTime.UtcNow >= breathCastSuppressUntil)
         {
             seq = DotSeq;
