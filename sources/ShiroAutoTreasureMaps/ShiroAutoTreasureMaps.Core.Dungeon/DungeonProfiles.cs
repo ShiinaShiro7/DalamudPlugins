@@ -17,5 +17,7 @@ internal static class DungeonProfiles
 		new GateCircle(2013871u, new Vector3(-160f, -169.3f, -181.9f))
 	}, new uint[1] { 2000139u }, new uint[2] { 13240u, 13241u }, new uint[5] { 13242u, 13243u, 13244u, 13245u, 13246u }, Array.Empty<uint>(), Array.Empty<uint>(), Array.Empty<uint>(), Verified: true);
 
-	public static readonly DungeonProfile VaultOneiron = new DungeonProfile("vault-oneiron", 46185u, 1279u, 1060u, DungeonKind.Slot, 5, new uint[3] { 2014741u, 2014742u, 2014743u }, new uint[1] { 2014790u }, Array.Empty<uint>(), Array.Empty<GateCircle>(), Array.Empty<uint>(), new uint[2] { 14014u, 14015u }, new uint[5] { 14016u, 14017u, 14018u, 14019u, 14020u }, new uint[5] { 14000u, 14002u, 13997u, 14006u, 14008u }, new uint[1] { 2014791u }, new uint[1] { 2014792u }, Verified: true);
+	public static readonly DungeonProfile VaultOneiron = new DungeonProfile("vault-oneiron", 46185u, 1279u, 1060u, DungeonKind.Slot, 5, new uint[3] { 2014741u, 2014742u, 2014743u }, new uint[1] { 2014790u }, Array.Empty<uint>(), Array.Empty<GateCircle>(), new uint[1] { 2000139u }, new uint[2] { 14014u, 14015u }, new uint[5] { 14016u, 14017u, 14018u, 14019u, 14020u }, new uint[5] { 14000u, 14002u, 13997u, 14006u, 14008u }, new uint[1] { 2014791u }, new uint[1] { 2014792u }, Verified: true);
+
+	public static readonly DungeonProfile GymnasionAgonon = new DungeonProfile("gymnasion-agonon", 39591u, 1123u, 664u, DungeonKind.Slot, 5, Array.Empty<uint>(), new uint[1] { 2009598u }, Array.Empty<uint>(), Array.Empty<GateCircle>(), new uint[1] { 2000139u }, Array.Empty<uint>(), Array.Empty<uint>(), Array.Empty<uint>(), Array.Empty<uint>(), Array.Empty<uint>(), Verified: false);
 }

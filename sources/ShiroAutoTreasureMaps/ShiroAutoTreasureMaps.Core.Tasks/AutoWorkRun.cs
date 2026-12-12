@@ -54,6 +54,8 @@ internal sealed class AutoWorkRun(TreasureSession session, TreasureProgress prog
 
 	private int gateCarries;
 
+	private bool exitLeaveTried;
+
 	private bool workMoving;
 
 	private ulong workMoveObjId;
@@ -149,7 +151,7 @@ internal sealed class AutoWorkRun(TreasureSession session, TreasureProgress prog
 			}
 			else
 			{
-				floor = Messages.CountSince(DungeonLogMessages.AllEnemiesDefeated, huntBeganMs) + Messages.CountSince(DungeonLogMessages.BonusRoundStarted, huntBeganMs);
+				floor = Messages.CountSince(DungeonLogMessages.AllEnemiesDefeated, huntBeganMs) + Messages.CountSince(DungeonLogMessages.GymnasionEnemiesDefeated, huntBeganMs) + Messages.CountSince(DungeonLogMessages.BonusRoundStarted, huntBeganMs);
 			}
 			int seconds = (int)((TreasureMessageWatcher.Now - huntBeganMs) / 1000L);
 			Dictionary<uint, int>? rareLoot = null;
@@ -414,7 +416,12 @@ internal sealed class AutoWorkRun(TreasureSession session, TreasureProgress prog
 						progress.SetPhase(TreasurePhase.Finishing);
 						Status = Loc.T(L.Work.StatusVaultDone);
 						StopWorkMove();
-						if (now - lastLeaveTry >= 1000L)
+						if (!exitLeaveTried)
+						{
+							exitLeaveTried = true;
+							await WorkLeaveThroughExit(quietProfile);
+						}
+						else if (now - lastLeaveTry >= 1000L)
 						{
 							lastLeaveTry = now;
 							LeaveContent();
@@ -426,6 +433,7 @@ internal sealed class AutoWorkRun(TreasureSession session, TreasureProgress prog
 					vaultQuietAt = 0L;
 					lootSeen = false;
 					lastLeaveTry = 0L;
+					exitLeaveTried = false;
 				}
 				if (WorkHuntOver(inDungeon, live))
 				{
@@ -623,7 +631,7 @@ internal sealed class AutoWorkRun(TreasureSession session, TreasureProgress prog
 	{
 		if (profile.Kind == DungeonKind.Slot)
 		{
-			return Messages.CountSince(DungeonLogMessages.SlotSpinning, dungeonSeenAt) >= profile.Rounds;
+			return Messages.CountSince(DungeonLogMessages.SlotSpinning, dungeonSeenAt) + Messages.CountSince(DungeonLogMessages.SummonCircleStarted, dungeonSeenAt) >= profile.Rounds;
 		}
 		long opensSince = Math.Max(dungeonSeenAt, expelHandledAt);
 		if (Messages.TryGetLatest(DungeonLogMessages.GateOpened, opensSince, out TreasureMessage opened) && opened.TryGetParameter(0, out var gateFloor) && gateFloor > 0)
@@ -780,6 +788,51 @@ internal sealed class AutoWorkRun(TreasureSession session, TreasureProgress prog
 		gateOpensHandled = 0;
 		rejectedGateBaseIds.Clear();
 		Diag($"work-dungeon: carried into the next chamber ({gateCarries} so far).", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoWorkRun.cs");
+	}
+
+	private async Task WorkLeaveThroughExit(DungeonProfile? profile)
+	{
+		IGameObject? exit = ((profile != null) ? DungeonField.NearestExit(profile) : null);
+		if (exit != null)
+		{
+			ulong exitId = exit.GameObjectId;
+			Diag($"work-dungeon: the field is quiet; leaving through the exit {exit.BaseId}.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoWorkRun.cs");
+			bool promptBefore = NpcInteraction.SelectYesnoOpen();
+			bool interacted = false;
+			IGameObject? target = await ApproachObject(() => Svc.Objects.SearchById(exitId), $"exit {exitId:X}", "work-exit");
+			if (target != null && await ReadyToInteract("work-exit"))
+			{
+				interacted = await InteractWithObject(target, () => NpcInteraction.SelectYesnoOpen() || ZoningNow(), "work-exit");
+			}
+			if (NpcInteraction.SelectYesnoOpen())
+			{
+				string text = NpcInteraction.SelectYesnoText();
+				if (!interacted | promptBefore)
+				{
+					Warn("work-exit: '" + text + "' did not come from the run's interaction; leaving it to you.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoWorkRun.cs");
+				}
+				else if (Game.ForeignPrompts.Matches(text))
+				{
+					Warn("work-exit: '" + text + "' is another player's invitation; leaving it to you.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoWorkRun.cs");
+				}
+				else
+				{
+					Diag("work-exit: the game asks '" + text + "'; answering Yes.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoWorkRun.cs");
+					DialogDriver.Confirm();
+				}
+			}
+			long deadline = Environment.TickCount64 + 15000;
+			while (!CancelToken.IsCancellationRequested && Environment.TickCount64 < deadline)
+			{
+				if (ZoningNow())
+				{
+					return;
+				}
+				await NextFrame(5);
+			}
+			Diag("work-dungeon: the exit did not take the character out; leaving the duty directly.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoWorkRun.cs");
+		}
+		LeaveContent();
 	}
 
 	private static bool ZoningNow()

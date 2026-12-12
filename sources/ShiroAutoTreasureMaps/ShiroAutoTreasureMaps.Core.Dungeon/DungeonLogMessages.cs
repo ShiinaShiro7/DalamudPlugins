@@ -40,6 +40,14 @@ internal static class DungeonLogMessages
 
 	public const uint WipedExpelled = 9355u;
 
+	public const uint SummonSaved = 9352u;
+
+	public const uint SummonResult = 9353u;
+
+	public const uint SummonCircleStarted = 9356u;
+
+	public const uint GymnasionEnemiesDefeated = 9366u;
+
 	public const uint GateOpenedOfFive = 9365u;
 
 	public const uint VaultExpelled = 11260u;
@@ -90,7 +98,11 @@ internal static class DungeonLogMessages
 			6999u => "GateTrapExpelled", 
 			9354u => "DrawnInExpelled", 
 			9355u => "WipedExpelled", 
-			9365u => "GateOpenedOfFive", 
+			9352u => "SummonSaved", 
+						9353u => "SummonResult", 
+						9356u => "SummonCircleStarted", 
+						9366u => "GymnasionEnemiesDefeated", 
+						9365u => "GateOpenedOfFive", 
 			11260u => "VaultExpelled", 
 			11261u => "VaultWipedExpelled", 
 			11262u => "BonusRoundStarted", 

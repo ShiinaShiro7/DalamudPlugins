@@ -17,7 +17,7 @@ internal sealed class SlotAdvance : IAdvanceStrategy
 
 	public static readonly SlotAdvance Instance = new SlotAdvance();
 
-	private static ReadOnlySpan<uint> Spun => new uint[2] { 11268u, 11267u };
+	private static ReadOnlySpan<uint> Spun => new uint[3] { 11268u, 11267u, 9356u };
 
 	private SlotAdvance()
 	{

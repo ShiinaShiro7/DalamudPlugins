@@ -4,10 +4,11 @@ namespace ShiroAutoTreasureMaps.Core.Dungeon;
 
 internal static class DungeonRegistry
 {
-	private static readonly TreasureDungeonHandler[] handlers = new TreasureDungeonHandler[2]
+	private static readonly TreasureDungeonHandler[] handlers = new TreasureDungeonHandler[3]
 	{
 		new CenoteJaJaGuralHandler(),
-		new VaultOneironHandler()
+		new VaultOneironHandler(),
+    new GymnasionAgononHandler()
 	};
 
 	public static ReadOnlySpan<TreasureDungeonHandler> All => handlers;
