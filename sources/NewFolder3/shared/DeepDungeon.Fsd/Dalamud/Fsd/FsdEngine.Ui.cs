@@ -336,9 +336,11 @@ namespace DeepDungeon.Fsd.Dalamud
 					}
 					ImGui.EndDisabled();
 					ImGui.SameLine();
-					ImGui.BeginDisabled(!fsdRunning);
+					ImGui.BeginDisabled(!fsdRunning && _checkpoint == null && _checkpointIssue == null);
 					if (ImGui.Button("停止##fsf_stop_top"))
 					{
+						if (!fsdRunning && (_checkpoint != null || _checkpointIssue != null))
+							AbandonProgressionPause();
 						StopFullSelfDelving();
 					}
 					ImGui.EndDisabled();

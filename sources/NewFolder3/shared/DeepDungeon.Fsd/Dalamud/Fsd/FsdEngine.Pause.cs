@@ -137,6 +137,24 @@ internal partial class FsdEngine
         return new(started, error);
     }
 
+    private void AbandonProgressionPause()
+    {
+        _checkpoint = null;
+        _checkpointIssue = null;
+        _farmingError = null;
+        try
+        {
+            if (File.Exists(_checkpointPath))
+                File.Delete(_checkpointPath);
+            Service.Log.Info("[FSD] Progression pause abandoned by user.");
+        }
+        catch (Exception ex)
+        {
+            _farmingError = $"无法删除暂停纪录文件：{ex.Message}";
+            Service.Log.Error(ex, "[FSD] Progression checkpoint delete failed");
+        }
+    }
+
     private void InvalidateProgressionSource(ProgressionCheckpoint checkpoint, string reason)
     {
         if (_checkpoint != checkpoint || Service.PlayerState.ContentId != checkpoint.Character)
