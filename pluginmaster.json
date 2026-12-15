@@ -72,13 +72,13 @@
                      "automation"
                  ],
         "InternalName":  "NewFolder3",
-        "AssemblyVersion":  "0.7.55.24",
+        "AssemblyVersion":  "0.7.55.25",
         "ApplicableVersion":  "any",
         "DalamudApiLevel":  15,
         "DownloadLinkInstall":  "https://github.com/ShiinaShiro7/DalamudPlugins/raw/main/plugins/NewFolder3/latest.zip",
         "DownloadLinkUpdate":  "https://github.com/ShiinaShiro7/DalamudPlugins/raw/main/plugins/NewFolder3/latest.zip",
         "DownloadCount":  0,
-        "LastUpdate":  "1797336187",
+        "LastUpdate":  "1797337476",
         "RepoUrl":  "https://github.com/ShiinaShiro7/DalamudPlugins/tree/main/sources/NewFolder3"
     },
     {
