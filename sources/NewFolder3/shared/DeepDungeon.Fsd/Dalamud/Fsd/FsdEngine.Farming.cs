@@ -85,7 +85,34 @@ internal partial class FsdEngine
         else if (effectiveMode == FarmingMode.DeepProgression)
         {
             var progressionPreferences = settings.GetPreferences(_configuration, FarmingMode.DeepProgression);
+            var entryFloors = FarmingPlan.ValidProgressionEntryFloors(settings.DungeonId);
+            if (!entryFloors.Contains(progressionPreferences.ProgressionStartFloor))
+            {
+                progressionPreferences.ProgressionStartFloor = entryFloors[0];
+                _configuration.Save();
+            }
+            int startFloorIndex = Array.IndexOf(entryFloors, progressionPreferences.ProgressionStartFloor);
+            var startFloorLabels = entryFloors.Select(f => $"第{f}层").ToArray();
             bool usePrepared = progressionPreferences.UsePreparedSave;
+            ImGui.BeginDisabled(usePrepared);
+            ImGui.SetNextItemWidth(120);
+            if (ImGui.Combo("起始层##fsdProgStartFloor", ref startFloorIndex, startFloorLabels, startFloorLabels.Length))
+            {
+                progressionPreferences.ProgressionStartFloor = entryFloors[startFloorIndex];
+                _configuration.Save();
+                _farmingError = null;
+            }
+            ImGui.EndDisabled();
+            ImGui.SameLine();
+            ImGui.TextDisabled("(?)");
+            if (ImGui.IsItemHovered())
+            {
+                ImGui.BeginTooltip();
+                ImGui.PushTextWrapPos(ImGui.GetFontSize() * 32f);
+                ImGui.TextUnformatted("新建存盘的入场起点，与入场菜单提供的层数一致；须已在游戏中解锁该起点。攻略失败后从此层重新攀登。");
+                ImGui.PopTextWrapPos();
+                ImGui.EndTooltip();
+            }
             if (ImGui.Checkbox("从已有存盘开始##fsdPreparedSave", ref usePrepared))
             {
                 progressionPreferences.UsePreparedSave = usePrepared;
@@ -98,7 +125,7 @@ internal partial class FsdEngine
             {
                 ImGui.BeginTooltip();
                 ImGui.PushTextWrapPos(ImGui.GetFontSize() * 32f);
-                ImGui.TextUnformatted("自动识别并选择当前职业的可入场存盘继续攀登，而不是从第1层新建。要求匹配存盘有且只有一个。攻略失败时不会删除该存盘，任务停止。");
+                ImGui.TextUnformatted("自动识别并选择当前职业的可入场存盘继续攀登，而不是新建存盘从起始层入场。要求匹配存盘有且只有一个。攻略失败时不会删除该存盘，任务停止。");
                 ImGui.PopTextWrapPos();
                 ImGui.EndTooltip();
             }
@@ -245,7 +272,9 @@ internal partial class FsdEngine
         var p = settings.GetPreferences(_configuration, effectiveMode);
         bool prepared = effectiveMode is FarmingMode.Aetherpool or FarmingMode.HoardDiscovery ||
             effectiveMode == FarmingMode.DeepProgression && p.UsePreparedSave;
-        int startFloor = effectiveMode == FarmingMode.DeepProgression ? 1 : _fsfScenarioIndex == 0 ? 21 : 31;
+        int startFloor = effectiveMode == FarmingMode.DeepProgression
+            ? p.ProgressionStartFloor
+            : _fsfScenarioIndex == 0 ? 21 : 31;
         var farming = new FsdFarmingRequest(effectiveMode, prepared ? SaveUse.Prepared : SaveUse.Create,
             startFloor, p.Cycles, p.Infinite,
             new FarmingTargets(p.BandedEnabled == true, p.OpenGold, p.OpenSilver, p.OpenBronze),

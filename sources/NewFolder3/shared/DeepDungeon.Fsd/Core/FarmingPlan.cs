@@ -28,12 +28,21 @@ public sealed record FarmingPlan(
     public bool ShowsDetailedMap => Mode == FarmingMode.Hoard && BandedEnabled;
     public string CycleUnit => Mode == FarmingMode.DeepProgression ? "登顶次数" : Mode == FarmingMode.Hoard ? "挖宝轮数" : "采集轮数";
 
+    /// <summary>New-save entry floors the game menu offers per dungeon; mirrors client data.</summary>
+    public static int[] ValidProgressionEntryFloors(uint dungeonId) => dungeonId switch
+    {
+        1 => [1, 51],
+        2 => [1, 21],
+        _ => [1, 21, 31, 51, 71]
+    };
+
     public static bool TryCreate(FarmingMode mode, SaveUse saveUse, int startFloor,
         int cycles, bool infinite, bool hoard, bool gold, bool silver, bool bronze,
         out FarmingPlan? plan, out string error, uint dungeonId = 4)
     {
         plan = null;
-        bool validProgressionStart = dungeonId is (1 or 2 or 4) && startFloor == 1;
+        bool validProgressionStart = dungeonId is (1 or 2 or 4) &&
+            ValidProgressionEntryFloors(dungeonId).Contains(startFloor);
         error = !Enum.IsDefined(mode) || !Enum.IsDefined(saveUse) ? "未知玩法或存盘用途。"
             : dungeonId is not (1 or 2 or 4) ? "不支持此地宫。"
             : dungeonId != 4 && mode != FarmingMode.DeepProgression ? "此地宫目前只支持深层攻略模式。"

@@ -50,4 +50,5 @@ public sealed class FarmingPreferences
     public int Cycles { get; set; } = 1;
     public bool Infinite { get; set; }
     public bool UsePreparedSave { get; set; }
+    public int ProgressionStartFloor { get; set; } = 1;
 }
