@@ -26,6 +26,8 @@ internal sealed class DungeonInProgress(DungeonProfile profile)
 
 	public int CofferInteractionsThisRound { get; private set; }
 
+	public long LastCofferInteractionAtMs { get; private set; }
+
 	public long LastBusyAtMs { get; set; } = Environment.TickCount64;
 
 	public long AdvanceNotBeforeMs { get; set; }
@@ -51,6 +53,11 @@ internal sealed class DungeonInProgress(DungeonProfile profile)
 	{
 		cofferInteractions[cofferId] = CofferInteractions(cofferId) + 1;
 		CofferInteractionsThisRound++;
+	}
+
+	public void NoteCofferInteractionFinished()
+	{
+		LastCofferInteractionAtMs = Environment.TickCount64;
 	}
 
 	public void NoteRoundReached()

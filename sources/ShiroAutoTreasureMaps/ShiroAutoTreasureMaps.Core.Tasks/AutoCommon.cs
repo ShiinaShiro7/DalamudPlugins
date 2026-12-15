@@ -202,6 +202,17 @@ public abstract class AutoCommon : AutoTask
 			}
 		}
 
+		public string DescribeEnemyScan()
+		{
+			return owner.DescribeDungeonEnemyScan(this);
+		}
+
+		public string DescribeTransitionState()
+		{
+			Vector3 position = DungeonField.PlayerPosition;
+			return $"zoning {Zoning} (between {ECommons.DalamudServices.Svc.Condition[ConditionFlag.BetweenAreas]}/{ECommons.DalamudServices.Svc.Condition[ConditionFlag.BetweenAreas51]}), inDungeon {InDungeon}, territory {ECommons.DalamudServices.Svc.ClientState.TerritoryType}, duty {ECommons.DalamudServices.Svc.Condition[ConditionFlag.BoundByDuty]}/{ECommons.DalamudServices.Svc.Condition[ConditionFlag.BoundByDuty56]}/{ECommons.DalamudServices.Svc.Condition[ConditionFlag.BoundByDuty95]}, occupied {GenericHelpers.IsOccupied()}, casting {ECommons.DalamudServices.Svc.Condition[ConditionFlag.Casting]}, at ({position.X:F1}, {position.Y:F1}, {position.Z:F1})";
+		}
+
 		public async Task<bool> Interact(Func<IGameObject?> find, string name, Func<bool> doneWhen, string scope, bool raised = false)
 		{
 			IGameObject target = await owner.ApproachObject(find, name, scope, raised);
@@ -2041,6 +2052,7 @@ public abstract class AutoCommon : AutoTask
 		int notReadyAdvances = 0;
 		DungeonStep lastStep = DungeonStep.Idle;
 		long lootFingerprint = 0L;
+		long nextPostCofferScanAt = 0L;
 		while (true)
 		{
 			if (CancelToken.IsCancellationRequested)
@@ -2071,6 +2083,20 @@ public abstract class AutoCommon : AutoTask
 				VaultSpoiler.ConsumeFeverDream();
 				await PauseForVaultFever(context);
 				continue;
+			}
+			long now = Environment.TickCount64;
+			long sinceCoffer = now - dungeon.LastCofferInteractionAtMs;
+			if (sinceCoffer >= 0 && sinceCoffer <= 8000)
+			{
+				if (now >= nextPostCofferScanAt)
+				{
+					nextPostCofferScanAt = now + 1000;
+					Diag($"dungeon-scan: post-coffer +{sinceCoffer}ms in round {dungeon.Round}, fieldBusy {context.FieldBusy()}; {DescribeDungeonEnemyScan(context)}", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
+				}
+			}
+			else
+			{
+				nextPostCofferScanAt = 0L;
 			}
 			DungeonStep dungeonStep = Decide(handler, context, idleSince);
 			if (dungeonStep != lastStep)
@@ -2128,14 +2154,18 @@ public abstract class AutoCommon : AutoTask
 			}
 			case DungeonStep.Advance:
 			{
+				Diag($"dungeon-scan: before advancing in round {dungeon.Round}, ready {handler.ReadyToAdvance(dungeon)}, advanceObjects {DungeonField.AdvanceObjects(dungeon.Profile).Count}, cofferInteractions {dungeon.CofferInteractionsThisRound}; {DescribeDungeonEnemyScan(context)}", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
 				await TopUpConsumables();
 				AdvanceResult advanceResult = await AdvanceDungeon(handler, context);
+				if (advanceResult == AdvanceResult.NotReady || advanceResult == AdvanceResult.Failed)
+				{
+					Diag($"dungeon-scan: advance ended {advanceResult} in round {dungeon.Round}; {DescribeDungeonEnemyScan(context)}; {context.DescribeTransitionState()}", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
+				}
 				int num;
 				switch (advanceResult)
 				{
 				case AdvanceResult.Expelled:
-					await WaitUntilTimed(() => !context.InDungeon, 15000, "expelled from the dungeon");
-					return (!context.InDungeon) ? DungeonOutcome.Expelled : DungeonOutcome.Stuck;
+					return (await WaitForExpulsionToLeave(context)) ? DungeonOutcome.Expelled : DungeonOutcome.Stuck;
 				default:
 					num = 0;
 					break;
@@ -2264,6 +2294,49 @@ public abstract class AutoCommon : AutoTask
 			context.Dungeon.PendingTransit = null;
 		}
 		return AdvanceResult.NextRound;
+	}
+
+	private async Task<bool> WaitForExpulsionToLeave(DungeonContext context)
+	{
+		long startedAt = Environment.TickCount64;
+		long deadline = startedAt + 15000;
+		bool lastZoning = context.Zoning;
+		var lastTerritory = ECommons.DalamudServices.Svc.ClientState.TerritoryType;
+		long lastHeartbeatAt = startedAt;
+		Diag($"dungeon-expel-diag: expulsion reported in round {context.Dungeon.Round}; waiting up to 15s to leave. {context.DescribeTransitionState()}, inContent {DutyWatcher.InContent()}", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
+		while (!CancelToken.IsCancellationRequested && Environment.TickCount64 < deadline)
+		{
+			if (!context.InDungeon)
+			{
+				Diag($"dungeon-expel-diag: left the dungeon after {Environment.TickCount64 - startedAt}ms. {context.DescribeTransitionState()}, inContent {DutyWatcher.InContent()}", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
+				return true;
+			}
+			bool zoning = context.Zoning;
+			var territory = ECommons.DalamudServices.Svc.ClientState.TerritoryType;
+			if (zoning != lastZoning || !territory.Equals(lastTerritory))
+			{
+				Diag($"dungeon-expel-diag: +{Environment.TickCount64 - startedAt}ms transition zoning {lastZoning}->{zoning}, territory {lastTerritory}->{territory}. {context.DescribeTransitionState()}, inContent {DutyWatcher.InContent()}", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
+				lastZoning = zoning;
+				lastTerritory = territory;
+			}
+			if (Environment.TickCount64 - lastHeartbeatAt >= 3000)
+			{
+				lastHeartbeatAt = Environment.TickCount64;
+				Diag($"dungeon-expel-diag: +{Environment.TickCount64 - startedAt}ms still inside. {context.DescribeTransitionState()}, inContent {DutyWatcher.InContent()}", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
+			}
+			await NextFrame(30);
+		}
+		bool left = !context.InDungeon;
+		string message = $"dungeon-expel-diag: {(left ? "left" : "still inside")} after {Environment.TickCount64 - startedAt}ms (cancelled {CancelToken.IsCancellationRequested}). {context.DescribeTransitionState()}, inContent {DutyWatcher.InContent()}";
+		if (left)
+		{
+			Diag(message, "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
+		}
+		else
+		{
+			Warn(message, "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
+		}
+		return left;
 	}
 
 	private async Task ResumeTransit(TreasureDungeonHandler handler, DungeonContext context)
@@ -2496,7 +2569,9 @@ public abstract class AutoCommon : AutoTask
 			return;
 		}
 		long since = TreasureMessageWatcher.Now;
-		await context.Interact(() => ECommons.DalamudServices.Svc.Objects.SearchById(cofferId), $"coffer {cofferId:X}", Answered, "dungeon-coffer");
+		bool cofferInteracted = await context.Interact(() => ECommons.DalamudServices.Svc.Objects.SearchById(cofferId), $"coffer {cofferId:X}", Answered, "dungeon-coffer");
+		context.Dungeon.NoteCofferInteractionFinished();
+		Diag($"dungeon-scan: coffer {cofferId:X} interaction sequence returned {cofferInteracted} after {TreasureMessageWatcher.Now - since}ms in round {context.Dungeon.Round}, fieldBusy {context.FieldBusy()}; {DescribeDungeonEnemyScan(context)}", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
 		if (NpcInteraction.SelectYesnoOpen())
 		{
 			string text = NpcInteraction.SelectYesnoText();
@@ -2510,6 +2585,7 @@ public abstract class AutoCommon : AutoTask
 			}
 		}
 		await WaitUntilTimed(() => context.FieldBusy() || !(ECommons.DalamudServices.Svc.Objects.SearchById(cofferId)?.IsTargetable ?? false), 6000, "coffer answer");
+		Diag($"dungeon-scan: after coffer interaction in round {context.Dungeon.Round}, fieldBusy {context.FieldBusy()}, cofferInteractions {context.Dungeon.CofferInteractionsThisRound}; {DescribeDungeonEnemyScan(context)}", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
 		string value = (Messages.TryGetLatest(6967u, since, out var _) ? ", the lure is set" : string.Empty);
 		AutoCommon autoCommon = this;
 		DefaultInterpolatedStringHandler defaultInterpolatedStringHandler = new DefaultInterpolatedStringHandler(41, 4);
@@ -2569,7 +2645,7 @@ public abstract class AutoCommon : AutoTask
 					}
 					else if (tickCount - quietSince >= 3000)
 					{
-						Diag("dungeon-fight: the field is clear.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
+						Diag($"dungeon-fight: the field is clear; {DescribeDungeonEnemyScan(context)}", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
 						return;
 					}
 				}
@@ -3003,6 +3079,76 @@ public abstract class AutoCommon : AutoTask
 	private protected static void LeaveContent()
 	{
 		EventFramework.LeaveCurrentContent();
+	}
+
+	private string DescribeDungeonEnemyScan(DungeonContext context)
+	{
+		DungeonProfile profile = context.Profile;
+		Vector3 playerPosition = DungeonField.PlayerPosition;
+		int combatants = 0;
+		int targetable = 0;
+		int hostile = 0;
+		int within45 = 0;
+		int unpulledMandragoras = 0;
+		List<(IBattleNpc Npc, float Distance)> nearby = new List<(IBattleNpc, float)>();
+		IObjectTable objects = ECommons.DalamudServices.Svc.Objects;
+		for (int i = 0; i < objects.Length; i++)
+		{
+			if (!(objects[i] is IBattleNpc battleNpc))
+			{
+				continue;
+			}
+			if (battleNpc.BattleNpcKind == BattleNpcSubKind.Combatant)
+			{
+				combatants++;
+			}
+			float distance = Vector3.Distance(playerPosition, battleNpc.Position);
+			bool isTargetable = battleNpc.IsTargetable;
+			bool isAlive = !battleNpc.IsDead && battleNpc.CurrentHp != 0;
+			bool isHostile = battleNpc.IsHostile();
+			if (isTargetable)
+			{
+				targetable++;
+			}
+			if (isHostile)
+			{
+				hostile++;
+			}
+			if (distance <= 45f)
+			{
+				within45++;
+			}
+			int mandragoraOrder = profile.MandragoraOrder(battleNpc.NameId);
+			bool unpulled = DungeonField.Unpulled(profile, battleNpc);
+			if (mandragoraOrder >= 0 && unpulled && isTargetable && isAlive)
+			{
+				unpulledMandragoras++;
+			}
+			if (distance <= 60f)
+			{
+				nearby.Add((battleNpc, distance));
+			}
+		}
+		IBattleNpc nearest = context.NearestEnemy(out var accepted);
+		nearby.Sort((left, right) => left.Distance.CompareTo(right.Distance));
+		StringBuilder candidates = new StringBuilder();
+		int shown = 0;
+		foreach ((IBattleNpc npc, float distance) in nearby)
+		{
+			if (shown++ >= 5)
+			{
+				break;
+			}
+			if (candidates.Length > 0)
+			{
+				candidates.Append("; ");
+			}
+			int mandragoraOrder = profile.MandragoraOrder(npc.NameId);
+			bool inNpcCombat = (npc.StatusFlags & StatusFlags.InCombat) != 0;
+			candidates.Append($"{npc.Name}({npc.NameId}) {npc.GameObjectId:X} d{distance:F1} hp{npc.CurrentHp}/{npc.MaxHp} kind{npc.BattleNpcKind} tgt{npc.IsTargetable} host{npc.IsHostile()} dead{npc.IsDead} npcCombat{inNpcCombat} mand{mandragoraOrder} unpulled{DungeonField.Unpulled(profile, npc)}");
+		}
+		string nearestText = ((nearest == null) ? "none" : $"{nearest.Name}({nearest.NameId}) {nearest.GameObjectId:X}");
+		return $"round {context.Dungeon.Round}, inCombat {ECommons.DalamudServices.Svc.Condition[ConditionFlag.InCombat]}, accepted {accepted}, nearest {nearestText}, combatants {combatants}, targetable {targetable}, hostile {hostile}, within45 {within45}, unpulledMandragoras {unpulledMandragoras}; {(shown == 0 ? "no combatants within 60m" : candidates.ToString())}";
 	}
 
 	private static string DescribeField(DungeonContext context)

@@ -55,7 +55,10 @@ internal sealed class GateAdvance : IAdvanceStrategy
 		}
 		long since = TreasureMessageWatcher.Now;
 		bool promptBefore = context.PromptOpen();
+		context.Diag($"dungeon-scan: at gate {gateBaseId} before interaction in round {context.Dungeon.Round}; {context.DescribeEnemyScan()}", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Dungeon\\GateAdvance.cs");
+		bool fieldBusyBefore = context.FieldBusy();
 		bool interacted = await context.Interact(() => Svc.Objects.SearchById(gateId), $"gate {gateId:X}", TakenOrHeld, "dungeon-gate", raised: true);
+		context.Diag($"dungeon-scan: gate {gateBaseId} interaction sequence returned {interacted}; fieldBusy {context.FieldBusy()} (before {fieldBusyBefore}); {context.DescribeEnemyScan()}", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Dungeon\\GateAdvance.cs");
 		if (!interacted && !Taken())
 		{
 			context.Warn($"{"dungeon-gate"}: could not use gate {gateBaseId}.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Dungeon\\GateAdvance.cs");
@@ -68,12 +71,26 @@ internal sealed class GateAdvance : IAdvanceStrategy
 		long deadline = Environment.TickCount64 + 45000;
 		while (!context.Cancelled && Environment.TickCount64 < deadline && !Answered(context, since) && !context.Zoning && context.InDungeon)
 		{
+			bool fieldBusy = context.FieldBusy();
+			if (fieldBusy != fieldBusyBefore)
+			{
+				context.Diag($"dungeon-scan: fieldBusy changed to {fieldBusy} while waiting for gate {gateBaseId}, +{Environment.TickCount64 - since}ms after the interaction; {context.DescribeEnemyScan()}", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Dungeon\\GateAdvance.cs");
+				fieldBusyBefore = fieldBusy;
+			}
 			context.ConfirmPrompt("dungeon-gate", interacted: true, promptBefore);
 			await context.DelayMs(200);
 		}
 		if (context.Cancelled)
 		{
 			return AdvanceOutcome.Of(AdvanceResult.Cancelled);
+		}
+		if (context.TryGetMessage(Answers, since, out var answer))
+		{
+			context.Diag($"dungeon-gate-diag: answer {answer.Id} {DungeonLogMessages.NameOf(answer.Id)} arrived +{answer.AtMs - since}ms after starting the gate interaction, observed at +{Environment.TickCount64 - since}ms, params {DescribeMessage(answer)}; {context.DescribeTransitionState()}", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Dungeon\\GateAdvance.cs");
+		}
+		else
+		{
+			context.Diag($"dungeon-gate-diag: no answer message after +{Environment.TickCount64 - since}ms; interacted {interacted}, fieldBusy {context.FieldBusy()}; {context.DescribeTransitionState()}", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Dungeon\\GateAdvance.cs");
 		}
 		if (context.TryGetMessage(DungeonLogMessages.GateOpened, since, out var message))
 		{
@@ -83,12 +100,12 @@ internal sealed class GateAdvance : IAdvanceStrategy
 		}
 		if (context.MessageSince(6999u, since) || context.Zoning || !context.InDungeon)
 		{
-			context.Diag("dungeon-gate: the gate was a trap; the game sends the character out.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Dungeon\\GateAdvance.cs");
+			context.Diag($"dungeon-gate: the gate was a trap; the game sends the character out (trapMessage {context.MessageSince(6999u, since)}). {context.DescribeTransitionState()}", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Dungeon\\GateAdvance.cs");
 			return AdvanceOutcome.Of(AdvanceResult.Expelled);
 		}
 		if (context.MessageSince(6978u, since) || context.MessageSince(6979u, since))
 		{
-			context.Diag("dungeon-gate: the gate is not ready yet.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Dungeon\\GateAdvance.cs");
+			context.Diag($"dungeon-gate: the gate is not ready yet (locked {context.MessageSince(6978u, since)}, shut {context.MessageSince(6979u, since)}).", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Dungeon\\GateAdvance.cs");
 			return AdvanceOutcome.Of(AdvanceResult.NotReady);
 		}
 		context.Warn($"{"dungeon-gate"}: no answer from the gate within {45}s (interacted {interacted}).", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Dungeon\\GateAdvance.cs");
@@ -119,6 +136,16 @@ internal sealed class GateAdvance : IAdvanceStrategy
 	{
 		TreasureMessage message;
 		return context.TryGetMessage(Answers, since, out message);
+	}
+
+	private static string DescribeMessage(TreasureMessage message)
+	{
+		string[] values = new string[3];
+		for (int i = 0; i < values.Length; i++)
+		{
+			values[i] = (message.TryGetParameter(i, out var value) ? value.ToString() : "-");
+		}
+		return string.Join(",", values);
 	}
 
 	private static int Pick(AutoCommon.DungeonContext context, List<IGameObject> gates, out string reason)
