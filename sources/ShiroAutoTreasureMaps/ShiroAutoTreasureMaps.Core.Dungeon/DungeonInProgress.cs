@@ -28,6 +28,8 @@ internal sealed class DungeonInProgress(DungeonProfile profile)
 
 	public long LastCofferInteractionAtMs { get; private set; }
 
+	public long LastTrapCofferInteractionAtMs { get; private set; }
+
 	public long LastBusyAtMs { get; set; } = Environment.TickCount64;
 
 	public long AdvanceNotBeforeMs { get; set; }
@@ -55,9 +57,14 @@ internal sealed class DungeonInProgress(DungeonProfile profile)
 		CofferInteractionsThisRound++;
 	}
 
-	public void NoteCofferInteractionFinished()
+	public void NoteCofferInteractionFinished(bool trapCoffer)
 	{
-		LastCofferInteractionAtMs = Environment.TickCount64;
+		long now = Environment.TickCount64;
+		LastCofferInteractionAtMs = now;
+		if (trapCoffer)
+		{
+			LastTrapCofferInteractionAtMs = now;
+		}
 	}
 
 	public void NoteRoundReached()
@@ -75,6 +82,7 @@ internal sealed class DungeonInProgress(DungeonProfile profile)
 		Round = round;
 		RoundStartedAtMs = Environment.TickCount64;
 		CofferInteractionsThisRound = 0;
+		LastTrapCofferInteractionAtMs = 0L;
 		AdvanceNotBeforeMs = 0L;
 		LureNoticeShown = false;
 	}

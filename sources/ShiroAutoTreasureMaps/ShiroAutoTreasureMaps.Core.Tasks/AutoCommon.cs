@@ -22,6 +22,7 @@ using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Game.ClientState.Objects.Types;
+using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using ECommons;
 using ECommons.Automation;
@@ -2298,12 +2299,13 @@ public abstract class AutoCommon : AutoTask
 
 	private async Task<bool> WaitForExpulsionToLeave(DungeonContext context)
 	{
+		const int expulsionWaitMs = 30000;
 		long startedAt = Environment.TickCount64;
-		long deadline = startedAt + 15000;
+		long deadline = startedAt + expulsionWaitMs;
 		bool lastZoning = context.Zoning;
 		var lastTerritory = ECommons.DalamudServices.Svc.ClientState.TerritoryType;
 		long lastHeartbeatAt = startedAt;
-		Diag($"dungeon-expel-diag: expulsion reported in round {context.Dungeon.Round}; waiting up to 15s to leave. {context.DescribeTransitionState()}, inContent {DutyWatcher.InContent()}", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
+		Diag($"dungeon-expel-diag: expulsion reported in round {context.Dungeon.Round}; waiting up to {expulsionWaitMs / 1000}s to leave. {context.DescribeTransitionState()}, inContent {DutyWatcher.InContent()}", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
 		while (!CancelToken.IsCancellationRequested && Environment.TickCount64 < deadline)
 		{
 			if (!context.InDungeon)
@@ -2570,7 +2572,7 @@ public abstract class AutoCommon : AutoTask
 		}
 		long since = TreasureMessageWatcher.Now;
 		bool cofferInteracted = await context.Interact(() => ECommons.DalamudServices.Svc.Objects.SearchById(cofferId), $"coffer {cofferId:X}", Answered, "dungeon-coffer");
-		context.Dungeon.NoteCofferInteractionFinished();
+		context.Dungeon.NoteCofferInteractionFinished(listedCoffer);
 		Diag($"dungeon-scan: coffer {cofferId:X} interaction sequence returned {cofferInteracted} after {TreasureMessageWatcher.Now - since}ms in round {context.Dungeon.Round}, fieldBusy {context.FieldBusy()}; {DescribeDungeonEnemyScan(context)}", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
 		if (NpcInteraction.SelectYesnoOpen())
 		{
@@ -2584,7 +2586,7 @@ public abstract class AutoCommon : AutoTask
 				Warn("dungeon-coffer: the coffer asks '" + text + "', which is not the coffer's known question; leaving it to you.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
 			}
 		}
-		await WaitUntilTimed(() => context.FieldBusy() || !(ECommons.DalamudServices.Svc.Objects.SearchById(cofferId)?.IsTargetable ?? false), 6000, "coffer answer");
+		await WaitUntilTimed(() => context.FieldBusy() || (!listedCoffer && !(ECommons.DalamudServices.Svc.Objects.SearchById(cofferId)?.IsTargetable ?? false)), 6000, "coffer answer");
 		Diag($"dungeon-scan: after coffer interaction in round {context.Dungeon.Round}, fieldBusy {context.FieldBusy()}, cofferInteractions {context.Dungeon.CofferInteractionsThisRound}; {DescribeDungeonEnemyScan(context)}", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
 		string value = (Messages.TryGetLatest(6967u, since, out var _) ? ", the lure is set" : string.Empty);
 		AutoCommon autoCommon = this;
@@ -2734,15 +2736,19 @@ public abstract class AutoCommon : AutoTask
 		{
 			priorityTargeting = manual;
 			string[] targetingModules = TreasureCombatPreset.TargetingModules;
+			bool modernMovementOnly = BossModIPC.Instance.UsesModernMovementOnlyPreset();
 			int num = 0;
-			for (int i = 0; i < targetingModules.Length; i++)
+			if (!modernMovementOnly)
 			{
-				if (manual ? BossModIPC.Instance.AddTransientStrategy("Auto Treasure Maps", targetingModules[i], "Targeting", "Manual") : BossModIPC.Instance.ClearTransientStrategy("Auto Treasure Maps", targetingModules[i], "Targeting"))
+				for (int i = 0; i < targetingModules.Length; i++)
 				{
-					num++;
+					if (manual ? BossModIPC.Instance.AddTransientStrategy("Auto Treasure Maps", targetingModules[i], "Targeting", "Manual") : BossModIPC.Instance.ClearTransientStrategy("Auto Treasure Maps", targetingModules[i], "Targeting"))
+					{
+						num++;
+					}
 				}
 			}
-			Diag(manual ? $"{scope}: the rotations attack only the chosen target for now ({num} of {targetingModules.Length} took it)." : (scope + ": no enemy is wanted first any more; the rotations pick their targets again."), "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
+			Diag(manual ? (modernMovementOnly ? $"{scope}: the modern combat provider follows the chosen game target for now." : $"{scope}: the rotations attack only the chosen target for now ({num} of {targetingModules.Length} took it).") : (scope + ": no enemy is wanted first any more; the rotations pick their targets again."), "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
 		}
 		if (autoTargetPaused != this.autoTargetPaused)
 		{
@@ -3239,20 +3245,53 @@ public abstract class AutoCommon : AutoTask
 			return;
 		}
 		Configuration configuration = Plugin.Instance.Configuration;
+		int loadedBossModEditions = 0;
+		foreach (IExposedPlugin installedPlugin in ECommons.DalamudServices.Svc.PluginInterface.InstalledPlugins)
+		{
+			if (installedPlugin.IsLoaded && (installedPlugin.InternalName == "BossMod" || installedPlugin.InternalName == "BossModReborn"))
+			{
+				loadedBossModEditions++;
+			}
+		}
+		if (loadedBossModEditions > 1)
+		{
+			Warn("Fight: BossMod and BossModReborn are both loaded; they register the same BossMod IPC names, so the combat preset may be created in either edition. Disable one of them if combat behaves inconsistently.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Fight.cs");
+		}
 		bool flag = BossModIPC.Instance.GetPreset("Auto Treasure Maps") == null;
-		bool flag2 = configuration.BundledCombatPresetRevision < 2;
+		bool flag2 = configuration.BundledCombatPresetRevision < TreasureCombatPreset.Revision;
 		if (!flag && !flag2)
 		{
 			combatPresetEnsured = true;
 			return;
 		}
-		Diag(flag ? "Fight: creating the 'Auto Treasure Maps' combat preset" : $"Fight: the '{"Auto Treasure Maps"}' preset is at revision {configuration.BundledCombatPresetRevision}, the bundled one is {2}; overwriting it", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Fight.cs");
+		Diag(flag ? "Fight: creating the 'Auto Treasure Maps' combat preset" : $"Fight: the '{"Auto Treasure Maps"}' preset is at revision {configuration.BundledCombatPresetRevision}, the bundled one is {TreasureCombatPreset.Revision}; overwriting it", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Fight.cs");
 		if (!BossModIPC.Instance.CreatePreset(TreasureCombatPreset.GetSerialized(), overwrite: true))
 		{
 			Warn("Fight: the combat plugin refused the 'Auto Treasure Maps' preset; the next fight tries again", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Fight.cs");
 			return;
 		}
-		configuration.BundledCombatPresetRevision = 2;
+		string? storedPreset = BossModIPC.Instance.GetPreset("Auto Treasure Maps");
+		if (!TreasureCombatPreset.HasModernMovementCore(storedPreset))
+		{
+			Warn("Fight: the combat plugin accepted the 'Auto Treasure Maps' preset but kept neither targeting nor movement; it is incompatible with this plugin's combat automation", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Fight.cs");
+			return;
+		}
+		if (!TreasureCombatPreset.HasLegacyRotationModules(storedPreset))
+		{
+			if (BossModIPC.Instance.CreatePreset(TreasureCombatPreset.GetSerializedModern(), overwrite: true))
+			{
+				Diag("Fight: the combat plugin uses the modern movement-only autorotation architecture; rewrote 'Auto Treasure Maps' without legacy rotation modules", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Fight.cs");
+			}
+			else
+			{
+				Diag("Fight: the combat plugin uses the modern movement-only autorotation architecture; keeping the compatibility form of 'Auto Treasure Maps'", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Fight.cs");
+			}
+		}
+		else
+		{
+			Diag("Fight: the combat plugin kept the legacy rotation modules in 'Auto Treasure Maps'", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Fight.cs");
+		}
+		configuration.BundledCombatPresetRevision = TreasureCombatPreset.Revision;
 		configuration.Save();
 		combatPresetEnsured = true;
 	}

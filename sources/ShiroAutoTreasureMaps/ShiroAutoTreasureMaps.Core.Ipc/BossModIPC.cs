@@ -31,11 +31,17 @@ internal sealed class BossModIPC
 
 	private const string ConfigurationFailed = "[ATM] BossMod Configuration failed";
 
+	private const string TransientConfigurationFailed = "[ATM] BossMod Configuration.SetTransient failed";
+
 	private const string HasModuleFailed = "[ATM] BossMod HasModuleByDataId failed";
 
 	private const string MovementConfigType = "AIConfig";
 
 	private const string MovementForbiddenField = "ForbidMovement";
+
+	private const string AllowActionsField = "AllowActions";
+
+	private const string ManualTargetField = "ManualTarget2";
 
 	private static BossModIPC? instance;
 
@@ -61,6 +67,10 @@ internal sealed class BossModIPC
 
 	private readonly ICallGateSubscriber<List<string>, bool, List<string>> configuration;
 
+	private readonly ICallGateSubscriber<List<string>, List<string>> setTransientConfiguration;
+
+	private readonly ICallGateSubscriber<List<string>, object> setTransientConfigurationAction;
+
 	private readonly ICallGateSubscriber<uint, bool> hasModuleByDataId;
 
 	private readonly List<string> movementForbiddenQuery;
@@ -80,6 +90,14 @@ internal sealed class BossModIPC
 	private bool movementHeld;
 
 	private bool movementForbiddenByUser;
+
+	private bool allowActionsConfigHeld;
+
+	private bool manualTargetConfigHeld;
+
+	private bool originalAllowActions;
+
+	private bool originalManualTarget;
 
 	public static BossModIPC Instance => instance ?? (instance = new BossModIPC());
 
@@ -110,6 +128,8 @@ internal sealed class BossModIPC
 		isNavigating = pluginInterface.GetIpcSubscriber<bool>("BossMod.AI.IsNavigating");
 		isMoving = pluginInterface.GetIpcSubscriber<bool>("BossMod.Movement.IsMoving");
 		configuration = pluginInterface.GetIpcSubscriber<List<string>, bool, List<string>>("BossMod.Configuration");
+		setTransientConfiguration = pluginInterface.GetIpcSubscriber<List<string>, List<string>>("BossMod.Configuration.SetTransient");
+		setTransientConfigurationAction = pluginInterface.GetIpcSubscriber<List<string>, object>("BossMod.Configuration.SetTransient");
 		hasModuleByDataId = pluginInterface.GetIpcSubscriber<uint, bool>("BossMod.HasModuleByDataId");
 		clearActiveCall = clearActive.InvokeFunc;
 		getActiveCall = getActive.InvokeFunc;
@@ -127,12 +147,19 @@ internal sealed class BossModIPC
 
 	public bool SetActive(string presetName)
 	{
-		return IpcGate.Invoke(setActive.HasFunction, () => setActive.InvokeFunc(presetName), fallback: false, "[ATM] BossMod SetActive failed", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Ipc\\BossModIPC.cs");
+		bool result = IpcGate.Invoke(setActive.HasFunction, () => setActive.InvokeFunc(presetName), fallback: false, "[ATM] BossMod SetActive failed", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Ipc\\BossModIPC.cs");
+		if (result && presetName == "Auto Treasure Maps")
+		{
+			HoldModernCombatConfiguration(presetName);
+		}
+		return result;
 	}
 
 	public bool ClearActive()
 	{
-		return IpcGate.Invoke(clearActive.HasFunction, clearActiveCall, fallback: false, "[ATM] BossMod ClearActive failed", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Ipc\\BossModIPC.cs");
+		bool result = IpcGate.Invoke(clearActive.HasFunction, clearActiveCall, fallback: false, "[ATM] BossMod ClearActive failed", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Ipc\\BossModIPC.cs");
+		ReleaseModernCombatConfiguration();
+		return result;
 	}
 
 	public string? GetActive()
@@ -158,6 +185,12 @@ internal sealed class BossModIPC
 	public bool CreatePreset(string serialized, bool overwrite)
 	{
 		return IpcGate.Invoke(createPreset.HasFunction, () => createPreset.InvokeFunc(serialized, overwrite), fallback: false, "[ATM] BossMod CreatePreset failed", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Ipc\\BossModIPC.cs");
+	}
+
+	public bool UsesModernMovementOnlyPreset()
+	{
+		string? preset = GetPreset("Auto Treasure Maps");
+		return TreasureCombatPreset.HasModernMovementCore(preset) && !TreasureCombatPreset.HasLegacyRotationModules(preset);
 	}
 
 	public bool HoldMovement()
@@ -196,6 +229,110 @@ internal sealed class BossModIPC
 	public bool IsForcingMovement()
 	{
 		return IpcGate.Invoke(isMoving.HasFunction, isMovingCall, fallback: false, "[ATM] BossMod Movement.IsMoving failed", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Ipc\\BossModIPC.cs");
+	}
+
+	private void HoldModernCombatConfiguration(string presetName)
+	{
+		string? preset = GetPreset(presetName);
+		if (!TreasureCombatPreset.HasModernMovementCore(preset) || TreasureCombatPreset.HasLegacyRotationModules(preset))
+		{
+			return;
+		}
+		RotationSolverIPC.Instance.HoldHenched();
+		if (!setTransientConfiguration.HasFunction && !setTransientConfigurationAction.HasFunction)
+		{
+			return;
+		}
+		bool? allowActions = ReadConfigurationBool("AllowActions");
+		bool? manualTarget = ReadConfigurationBool("ManualTarget2");
+		if (allowActions.HasValue && !allowActionsConfigHeld)
+		{
+			originalAllowActions = allowActions.Value;
+			if (!allowActions.Value && SetTransientConfigurationBool("AllowActions", value: true))
+			{
+				allowActionsConfigHeld = true;
+			}
+		}
+		if (manualTarget.HasValue && !manualTargetConfigHeld)
+		{
+			originalManualTarget = manualTarget.Value;
+			if (manualTarget.Value && SetTransientConfigurationBool("ManualTarget2", value: false))
+			{
+				manualTargetConfigHeld = true;
+			}
+		}
+	}
+
+	private void ReleaseModernCombatConfiguration()
+	{
+		RotationSolverIPC.Instance.ReleaseHenched();
+		if (allowActionsConfigHeld)
+		{
+			allowActionsConfigHeld = false;
+			RestoreConfigurationBool("AllowActions", transientValue: true, originalValue: originalAllowActions);
+		}
+		if (manualTargetConfigHeld)
+		{
+			manualTargetConfigHeld = false;
+			RestoreConfigurationBool("ManualTarget2", transientValue: false, originalValue: originalManualTarget);
+		}
+	}
+
+	private bool? ReadConfigurationBool(string field)
+	{
+		List<string> list = new List<string>(2);
+		CollectionsMarshal.SetCount(list, 2);
+		Span<string> span = CollectionsMarshal.AsSpan(list);
+		span[0] = "AIConfig";
+		span[1] = field;
+		List<string> result = IpcGate.Invoke(configuration.HasFunction, () => configuration.InvokeFunc(list, arg2: false), null, "[ATM] BossMod Configuration failed", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Ipc\\BossModIPC.cs");
+		bool value = default;
+		if (result != null && result.Count == 1 && bool.TryParse(result[0], out value))
+		{
+			return value;
+		}
+		return null;
+	}
+
+	private bool SetTransientConfigurationBool(string field, bool value)
+	{
+		List<string> list = new List<string>(3);
+		CollectionsMarshal.SetCount(list, 3);
+		Span<string> span = CollectionsMarshal.AsSpan(list);
+		span[0] = "AIConfig";
+		span[1] = field;
+		span[2] = value ? "true" : "false";
+		bool invoked = false;
+		if (setTransientConfiguration.HasFunction)
+		{
+			IpcGate.Invoke(setTransientConfiguration.HasFunction, () => setTransientConfiguration.InvokeFunc(list), null, "[ATM] BossMod Configuration.SetTransient failed", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Ipc\\BossModIPC.cs");
+			invoked = ReadConfigurationBool(field) == value;
+		}
+		if (!invoked && setTransientConfigurationAction.HasFunction)
+		{
+			IpcGate.Invoke(setTransientConfigurationAction.HasFunction, () => setTransientConfigurationAction.InvokeFunc(list), null, "[ATM] BossMod Configuration.SetTransient failed", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Ipc\\BossModIPC.cs");
+			invoked = ReadConfigurationBool(field) == value;
+		}
+		return invoked;
+	}
+
+	private void RestoreConfigurationBool(string field, bool transientValue, bool originalValue)
+	{
+		bool? current = ReadConfigurationBool(field);
+		bool value = ((current.HasValue && current.Value != transientValue) ? current.Value : originalValue);
+		SetConfigurationBool(field, value);
+	}
+
+	private bool SetConfigurationBool(string field, bool value)
+	{
+		List<string> list = new List<string>(3);
+		CollectionsMarshal.SetCount(list, 3);
+		Span<string> span = CollectionsMarshal.AsSpan(list);
+		span[0] = "AIConfig";
+		span[1] = field;
+		span[2] = value ? "true" : "false";
+		IpcGate.Invoke(configuration.HasFunction, () => configuration.InvokeFunc(list, arg2: false), null, "[ATM] BossMod Configuration failed", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Ipc\\BossModIPC.cs");
+		return ReadConfigurationBool(field) == value;
 	}
 
 	private bool ReadMovementForbidden()

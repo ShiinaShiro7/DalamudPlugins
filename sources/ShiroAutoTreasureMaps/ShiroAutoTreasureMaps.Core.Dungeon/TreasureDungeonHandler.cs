@@ -7,7 +7,7 @@ namespace ShiroAutoTreasureMaps.Core.Dungeon;
 
 internal abstract class TreasureDungeonHandler
 {
-	private const int CofferGraceMs = 10000;
+	private const int TrapCofferGraceMs = 10000;
 
 	public abstract DungeonProfile Profile { get; }
 
@@ -59,6 +59,10 @@ internal abstract class TreasureDungeonHandler
 	{
 		long tickCount = Environment.TickCount64;
 		if (tickCount < dungeon.AdvanceNotBeforeMs)
+		{
+			return false;
+		}
+		if (dungeon.LastTrapCofferInteractionAtMs > 0 && tickCount - dungeon.LastTrapCofferInteractionAtMs < TrapCofferGraceMs)
 		{
 			return false;
 		}
