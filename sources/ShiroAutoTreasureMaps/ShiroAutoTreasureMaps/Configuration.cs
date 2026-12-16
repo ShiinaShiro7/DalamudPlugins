@@ -67,19 +67,11 @@ public sealed class Configuration : IPluginConfiguration
 
 	public LurePolicy DungeonLurePolicy { get; set; }
 
-	public bool DungeonMandragorasInOrder { get; set; }
-
 	public bool VaultSpoiler { get; set; } = true;
 
 	public bool VaultFeverSacks { get; set; } = true;
 
 	public bool VaultPauseOnFever { get; set; }
-
-	public bool GatherDailyMap { get; set; }
-
-	public DailyMapGatherer DailyMapGatherer { get; set; }
-
-	public int DailyMapNodeVisits { get; set; } = 8;
 
 	public bool ReactionDelaysEnabled { get; set; } = true;
 
@@ -110,8 +102,6 @@ public sealed class Configuration : IPluginConfiguration
 
 	public bool SaddlebagMaps { get; set; }
 
-	public bool BuyMysteriousMaps { get; set; }
-
 	public LootRoll LootRoll { get; set; }
 
 	public LootRoll WorkLootRoll { get; set; } = LootRoll.Need;
@@ -128,10 +118,6 @@ public sealed class Configuration : IPluginConfiguration
 	public MarketBoardChoice MarketBoard { get; set; }
 
 	public bool LootPriceEstimates { get; set; }
-
-	public bool MarketCrossWorld { get; set; }
-
-	public int MarketCrossWorldMinSavings { get; set; } = 5000;
 
 	public bool MarketBuyAhead { get; set; }
 

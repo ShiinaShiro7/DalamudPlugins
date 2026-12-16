@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using ShiroAutoTreasureMaps.Core.Cleanup;
 using ShiroAutoTreasureMaps.Core.Dungeon;
 using ShiroAutoTreasureMaps.Core.External;
-using ShiroAutoTreasureMaps.Core.Gather;
 using ShiroAutoTreasureMaps.Core.Ipc;
 using ShiroAutoTreasureMaps.Core.Localization;
 using ShiroAutoTreasureMaps.Core.Stats;
@@ -144,10 +143,6 @@ internal sealed class TreasureController
 				return;
 			}
 			ECommons.DalamudServices.Svc.Chat.Print("[ATM] " + Loc.Plural(L.Run.ChatStarted, runCheck.Available));
-			if (Plugin.Instance.Configuration.GatherDailyMap)
-			{
-				MapAllowance.Request("run start");
-			}
 			BeginRun(new TreasureSession
 			{
 				ManyMaps = true
@@ -205,7 +200,7 @@ internal sealed class TreasureController
 		}, (TreasureSession owningSession) => new AutoWorkRun(owningSession, progress, Plugin.Instance.WorkWatcher), "work spots from party chat");
 	}
 
-	public void Stop(bool travelBack = false)
+	public void Stop()
 	{
 		TreasureSession treasureSession = session;
 		bool paused = Paused;
@@ -224,12 +219,6 @@ internal sealed class TreasureController
 		if (treasureSession != null)
 		{
 			Diag("Stop requested; session cleared.");
-			if (travelBack)
-			{
-				TryTravelBack(treasureSession, () =>
-				{
-				});
-			}
 		}
 	}
 
@@ -437,26 +426,10 @@ internal sealed class TreasureController
 
 	private void FinishEnding(TreasureSession owningSession)
 	{
-		if (!TryRunAfterAction(owningSession) && !TryTravelBack(owningSession, ClearRun))
+		if (!TryRunAfterAction(owningSession))
 		{
 			ClearRun();
 		}
-	}
-
-	private bool TryTravelBack(TreasureSession ending, Action onDone)
-	{
-		if (ending.EndedWithFault || ending.StartWorldId == 0 || Worlds.Current == 0 || Worlds.Current == ending.StartWorldId)
-		{
-			return false;
-		}
-		Diag($"Run ended on {Worlds.NameOf(Worlds.Current)}; travelling back to {Worlds.NameOf(ending.StartWorldId)}, where it started.");
-		progress.SetPhase(TreasurePhase.Finishing);
-		RunTask(new AutoReturnToWorld(ending.StartWorldId), () =>
-		{
-			Diag("The trip back to the starting world finished.");
-			onDone();
-		});
-		return true;
 	}
 
 	private static bool NeedsFinalCleanup(TreasureSession ending)
@@ -506,13 +479,6 @@ internal sealed class TreasureController
 		{
 			Diag($"Run ended by its stop condition without doing any work; skipping chat commands and after-run action {action}.");
 			return false;
-		}
-		if (action == AfterRunAction.StayLoggedIn && TryTravelBack(ending, () =>
-		{
-			StartAfterRunTask(action, postRunCommands);
-		}))
-		{
-			return true;
 		}
 		StartAfterRunTask(action, postRunCommands);
 		return true;
@@ -569,7 +535,6 @@ internal sealed class TreasureController
 				Tomestones = ending.Tomestones,
 				MapsBought = ending.MapsBought,
 				GilSpentOnMaps = ending.GilSpentOnMaps,
-				MapsGathered = ending.MapsGathered,
 				NotableItems = ((ending.NotableItems.Count == 0) ? null : new Dictionary<uint, int>(ending.NotableItems)),
 				Tallies = ((ending.Tallies.Count == 0) ? null : MapTally.Copy(ending.Tallies)),
 				EndedBy = (RunEnd)(((int?)ending.EndedBy) ?? (ending.EndedWithFault ? 9 : 0)),

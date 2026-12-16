@@ -60,14 +60,6 @@ internal sealed class AutoTreasureRun(TreasureSession session, TreasureProgress 
 				}
 				break;
 			}
-			if (!(await ReturnFromGatherer()))
-			{
-				if (!CancelToken.IsCancellationRequested)
-				{
-					Finish(RunEnd.SupplyFailed);
-				}
-				break;
-			}
 			PortalStep? portalStep = await PickUpDungeon(session, progress);
 			if (portalStep.HasValue)
 			{
@@ -432,6 +424,6 @@ internal sealed class AutoTreasureRun(TreasureSession session, TreasureProgress 
 	private void LogFinish(RunEnd end)
 	{
 		string value = ((session.EndRefusal == MapRefusal.None) ? string.Empty : $" ({session.EndRefusal})");
-		Diag($"Run: over, {end}{value}: {session.MapsRun} map(s) run, {session.MapsCompleted} looted, {session.MapsFailed} failed, {session.Gil} gil, {session.MapsBought} bought for {session.GilSpentOnMaps} gil, {session.MapsGathered} gathered, {session.PortalsSeen} portal(s), {session.Elapsed.TotalMinutes:F1} min.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoTreasureRun.cs");
+		Diag($"Run: over, {end}{value}: {session.MapsRun} map(s) run, {session.MapsCompleted} looted, {session.MapsFailed} failed, {session.Gil} gil, {session.MapsBought} bought for {session.GilSpentOnMaps} gil, {session.PortalsSeen} portal(s), {session.Elapsed.TotalMinutes:F1} min.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoTreasureRun.cs");
 	}
 }

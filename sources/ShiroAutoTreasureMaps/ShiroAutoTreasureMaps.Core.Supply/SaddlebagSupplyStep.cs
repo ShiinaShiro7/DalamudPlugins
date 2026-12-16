@@ -41,7 +41,7 @@ internal sealed class SaddlebagSupplyStep : IMapSupplyStep
 		{
 			return MapSupplyCheck.NothingToGive(L.Maps.SaddlebagReasonNone);
 		}
-		if (!GatherOps.HasFreeBagSlot())
+		if (!InventoryOps.HasFreeBagSlot())
 		{
 			return MapSupplyCheck.Unable(L.Maps.SaddlebagReasonBagsFull);
 		}

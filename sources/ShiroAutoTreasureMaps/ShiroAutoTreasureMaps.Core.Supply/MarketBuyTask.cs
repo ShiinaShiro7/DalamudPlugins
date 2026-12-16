@@ -86,8 +86,6 @@ internal sealed class MarketBuyTask(TreasureSession? session, byte onlyRank) : M
 
 	private const int ThrottleRetries = 30;
 
-	private const int ThrottlesBeforeWorldChange = 5;
-
 	private const int ReadPauseMinMs = 1000;
 
 	private const int ReadPauseMaxMs = 3000;
@@ -114,19 +112,7 @@ internal sealed class MarketBuyTask(TreasureSession? session, byte onlyRank) : M
 
 	private int throttles;
 
-	private bool leaveOnThrottle;
-
-	private bool throttledOut;
-
 	private LocString rereadReason = L.Market.FailThrottled;
-
-	private const int MaxWorldHops = 2;
-
-	private const int PriceQueryTimeoutMs = 15000;
-
-	private readonly HashSet<uint> excludedWorlds = new HashSet<uint>();
-
-	private Dictionary<uint, ItemListings>? prices;
 
 	private MarketHooks Answers => hooks ?? throw new InvalidOperationException("The market board's answers are not hooked.");
 
@@ -361,7 +347,7 @@ internal sealed class MarketBuyTask(TreasureSession? session, byte onlyRank) : M
 			_ = 2;
 			try
 			{
-				MapSupplyAnswer answer = await VisitCheapestWorld(plugin.Configuration, list);
+				MapSupplyAnswer answer = await Visit(plugin.Configuration, list);
 				if (answer.Outcome == MapSupplyOutcome.Supplied)
 				{
 					await BuyAhead(plugin);
@@ -387,63 +373,6 @@ internal sealed class MarketBuyTask(TreasureSession? session, byte onlyRank) : M
 				hooks = null;
 			}
 		}
-	}
-
-	private async Task<MapSupplyAnswer> VisitCheapestWorld(Configuration configuration, List<TreasureTier> tiers)
-	{
-		MapSupplyAnswer? previous = null;
-		uint throttledOn = 0u;
-		bool waitOutThrottles = false;
-		int hop = 0;
-		MapSupplyAnswer mapSupplyAnswer;
-		while (true)
-		{
-			uint travelledTo = await MoveToCheapestWorld(configuration, tiers, throttledOn);
-			if (CancelToken.IsCancellationRequested)
-			{
-				return MapSupplyAnswer.Cancelled;
-			}
-			if (throttledOn != 0 && travelledTo == 0)
-			{
-				Diag("Market: no other world qualifies; waiting on the board on " + Worlds.NameOf(throttledOn) + " instead.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Supply\\MarketBuyTask.cs");
-				excludedWorlds.Remove(throttledOn);
-				waitOutThrottles = true;
-			}
-			throttledOn = 0u;
-			if (previous.HasValue)
-			{
-				MapSupplyAnswer valueOrDefault = previous.GetValueOrDefault();
-				if (travelledTo == 0)
-				{
-					return valueOrDefault;
-				}
-			}
-			leaveOnThrottle = !waitOutThrottles && hop < 2 && CanVisitWorlds(configuration);
-			mapSupplyAnswer = await Visit(configuration, tiers);
-			leaveOnThrottle = false;
-			if (throttledOut)
-			{
-				throttledOut = false;
-				uint current = Worlds.Current;
-				Diag($"Market: the board on {Worlds.NameOf(current)} asked to wait {5} times; looking for another world.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Supply\\MarketBuyTask.cs");
-				throttledOn = current;
-				excludedWorlds.Add(current);
-				await CloseBoard();
-			}
-			else
-			{
-				if (mapSupplyAnswer.Outcome != MapSupplyOutcome.Empty || mapSupplyAnswer.Reason.Key != L.Market.EmptyNothingUnderCap.Key || travelledTo == 0 || hop >= 2)
-				{
-					break;
-				}
-				previous = mapSupplyAnswer;
-				Diag("Market: " + Worlds.NameOf(travelledTo) + " had nothing to buy after all; trying the next cheapest world.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Supply\\MarketBuyTask.cs");
-				excludedWorlds.Add(travelledTo);
-				await CloseBoard();
-			}
-			hop++;
-		}
-		return mapSupplyAnswer;
 	}
 
 	private async Task<MapSupplyAnswer> Visit(Configuration configuration, List<TreasureTier> tiers)
@@ -628,11 +557,6 @@ internal sealed class MarketBuyTask(TreasureSession? session, byte onlyRank) : M
 	private async Task<bool> WaitOutThrottle()
 	{
 		throttles++;
-		if (leaveOnThrottle && throttles >= 5)
-		{
-			throttledOut = true;
-			return false;
-		}
 		if (throttles > 30)
 		{
 			Warn($"Market: the board asked to wait {30} times for this tier; giving up on the visit.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Supply\\MarketBuyTask.cs");
@@ -648,11 +572,7 @@ internal sealed class MarketBuyTask(TreasureSession? session, byte onlyRank) : M
 	{
 		if (!CancelToken.IsCancellationRequested)
 		{
-			if (!throttledOut)
-			{
-				return Fail(L.Market.FailThrottled);
-			}
-			return MapSupplyAnswer.Failed(L.Market.FailThrottled);
+			return Fail(L.Market.FailThrottled);
 		}
 		return MapSupplyAnswer.Cancelled;
 	}
@@ -949,164 +869,5 @@ internal sealed class MarketBuyTask(TreasureSession? session, byte onlyRank) : M
 			PurchaseResult.OwnRetainer => Attempt.OwnRetainer, 
 			_ => Attempt.ListingGone, 
 		};
-	}
-
-	private bool CanVisitWorlds(Configuration configuration, bool log = false)
-	{
-		if (!configuration.MarketCrossWorld)
-		{
-			return false;
-		}
-		string text;
-		if (session == null)
-		{
-			text = "a purchase outside a run stays on this world";
-		}
-		else if (LifestreamIPC.Instance.IsAvailable)
-		{
-			text = (PartyPresence.InParty() ? "in a party, so buying on this world instead of visiting another" : null);
-		}
-		else
-		{
-			text = "cross-world buying is on but Lifestream is not loaded; buying on this world";
-		}
-		if ((text != null) & log)
-		{
-			Diag("Market: " + text + ".", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Supply\\MarketBuyTask.World.cs");
-		}
-		return text == null;
-	}
-
-	private async Task<uint> MoveToCheapestWorld(Configuration configuration, List<TreasureTier> tiers, uint throttledOn = 0u)
-	{
-		if (!CanVisitWorlds(configuration, log: true))
-		{
-			return 0u;
-		}
-		uint here = Worlds.Current;
-		string dataCenter = Worlds.DataCenterOf(here);
-		if (here == 0 || dataCenter.Length == 0)
-		{
-			return 0u;
-		}
-		if (prices == null)
-		{
-			prices = await QueryPrices(dataCenter, tiers);
-		}
-		if (prices == null)
-		{
-			return 0u;
-		}
-		long spendable = MarketRules.Spendable(configuration, session);
-		DateTimeOffset now = DateTimeOffset.UtcNow;
-		for (int i = 0; i < tiers.Count; i++)
-		{
-			TreasureTier treasureTier = tiers[i];
-			if (!prices.TryGetValue(treasureTier.TimewornItemId, out ItemListings item))
-			{
-				Diag($"Market: Universalis has nothing on {treasureTier.Name} in {dataCenter}.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Supply\\MarketBuyTask.World.cs");
-				continue;
-			}
-			List<WorldListing> list = item.Listings;
-			int num = MarketRules.CapOf(configuration, treasureTier.Rank);
-			HashSet<uint> refused = new HashSet<uint>();
-			HashSet<uint> allowed = new HashSet<uint>();
-			HashSet<uint> stale = new HashSet<uint>();
-			WorldListing? listing = Cheapest(list, num, spendable, Elsewhere);
-			WorldListing? listing2 = (excludedWorlds.Contains(here) ? ((WorldListing?)null) : Cheapest(list, num, spendable, (uint worldId) => worldId == here));
-			if (!listing.HasValue && !listing2.HasValue)
-			{
-				string value = ((list.Count == 0) ? "none" : $"{list.Min((WorldListing worldListing) => worldListing.UnitPrice)} gil");
-				Diag($"Market: Universalis shows no {treasureTier.Name} under {num} gil that can be bought in {dataCenter} ({list.Count} listing(s), lowest {value}, {refused.Count} world(s) Lifestream would not visit, {stale.Count} with listings too old).", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Supply\\MarketBuyTask.World.cs");
-				continue;
-			}
-			if (listing.HasValue)
-			{
-				WorldListing best = listing.GetValueOrDefault();
-				if (!listing2.HasValue || listing2.GetValueOrDefault().UnitPrice - best.UnitPrice >= configuration.MarketCrossWorldMinSavings)
-				{
-					string text = Worlds.NameOf(best.WorldId);
-					Diag($"Market: Universalis lists {treasureTier.Name} at {best.UnitPrice} gil on {text}, {Describe(listing2)} on {Worlds.NameOf(here)}.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Supply\\MarketBuyTask.World.cs");
-					if (throttledOn != 0)
-					{
-						Svc.Chat.Print("[ATM] " + Loc.T(L.Market.ChatThrottledWorld, Worlds.NameOf(throttledOn)));
-					}
-					Svc.Chat.Print("[ATM] " + Loc.T(L.Market.ChatCheapestWorld, treasureTier.Name, text, best.UnitPrice.ToString("N0", Loc.Culture)));
-					CloseBoardNow();
-					uint aetheryteId = MarketBoards.Resolve(configuration.MarketBoard).AetheryteId;
-					return (await ChangeWorld(best.WorldId, "market-world", aetheryteId)) ? best.WorldId : 0u;
-				}
-			}
-			Diag($"Market: a trip for {treasureTier.Name} saves too little ({Describe(listing2)} on {Worlds.NameOf(here)}, {Describe(listing)} elsewhere); staying.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Supply\\MarketBuyTask.World.cs");
-			return 0u;
-			bool Elsewhere(uint worldId)
-			{
-				if (worldId == here || excludedWorlds.Contains(worldId) || refused.Contains(worldId) || stale.Contains(worldId))
-				{
-					return false;
-				}
-				if (!item.Fresh(worldId, now))
-				{
-					stale.Add(worldId);
-					return false;
-				}
-				if (allowed.Contains(worldId) || LifestreamIPC.Instance.CanVisit(Worlds.NameOf(worldId)))
-				{
-					allowed.Add(worldId);
-					return true;
-				}
-				refused.Add(worldId);
-				return false;
-			}
-		}
-		return 0u;
-	}
-
-	private async Task<Dictionary<uint, ItemListings>?> QueryPrices(string dataCenter, List<TreasureTier> tiers)
-	{
-		Status = "Comparing map prices across " + dataCenter;
-		List<uint> itemIds = tiers.Select((TreasureTier tier) => tier.TimewornItemId).Distinct().ToList();
-		Task<Dictionary<uint, ItemListings>> request = Universalis.Listings(dataCenter, itemIds, CancelToken);
-		await WaitUntilTimed(() => request.IsCompleted, 15000, "universalis prices");
-		if (request.IsCompletedSuccessfully)
-		{
-			return request.Result;
-		}
-		string text = ((!request.IsCompleted) ? "no answer in time" : (request.Exception?.GetBaseException().Message ?? "cancelled"));
-		Warn("Market: could not read prices from Universalis (" + text + "); buying on this world.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Supply\\MarketBuyTask.World.cs");
-		return null;
-	}
-
-	private static WorldListing? Cheapest(List<WorldListing> listings, int cap, long spendable, Func<uint, bool> onWorld)
-	{
-		WorldListing? result = null;
-		for (int i = 0; i < listings.Count; i++)
-		{
-			WorldListing value = listings[i];
-			if (value.Quantity != 1 || value.UnitPrice <= 0 || value.UnitPrice > cap || value.UnitPrice + value.Tax > spendable || !onWorld(value.WorldId))
-			{
-				continue;
-			}
-			if (result.HasValue)
-			{
-				WorldListing valueOrDefault = result.GetValueOrDefault();
-				if (value.UnitPrice >= valueOrDefault.UnitPrice)
-				{
-					continue;
-				}
-			}
-			result = value;
-		}
-		return result;
-	}
-
-	private static string Describe(WorldListing? listing)
-	{
-		if (listing.HasValue)
-		{
-			WorldListing valueOrDefault = listing.GetValueOrDefault();
-			return $"{valueOrDefault.UnitPrice} gil";
-		}
-		return "none";
 	}
 }

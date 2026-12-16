@@ -13,6 +13,5 @@ internal enum TreasurePhase
 	Looting,
 	Upkeep,
 	Finishing,
-	Paused,
-	Gathering
+	Paused
 }

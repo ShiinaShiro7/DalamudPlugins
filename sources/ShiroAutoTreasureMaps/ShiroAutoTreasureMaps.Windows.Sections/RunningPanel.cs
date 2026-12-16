@@ -287,10 +287,6 @@ internal static class RunningPanel
 		AppendCount(stringBuilder, MapOutcome.DigFailed, session.MapsDigFailed);
 		AppendCount(stringBuilder, MapOutcome.Unreachable, session.MapsUnreachable);
 		AppendCount(stringBuilder, MapOutcome.Faulted, session.MapsFaulted);
-		if (session.MapsGathered > 0)
-		{
-			stringBuilder.Append('\n').Append(Loc.T(L.Run.TooltipCount, Loc.T(L.Gather.MapsGathered), session.MapsGathered));
-		}
 		return stringBuilder.ToString();
 	}
 

@@ -87,7 +87,7 @@ internal static class ActionDock
 		string detail = ((sessionSnapshot == null) ? text : Loc.T(L.Treasure.StopSub, text, Formatting.Elapsed(sessionSnapshot.Elapsed)));
 		if (DrawHero(Loc.T(L.Treasure.Stop), ButtonStyle.Destructive, null, stopGlyph, width, enabled: true, detail))
 		{
-			controller.Stop(travelBack: true);
+			controller.Stop();
 		}
 	}
 

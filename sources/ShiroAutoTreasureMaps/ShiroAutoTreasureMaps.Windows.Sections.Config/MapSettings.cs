@@ -75,8 +75,6 @@ internal static class MapSettings
 		DrawOrderGroup(configuration);
 		DrawLootGroup(configuration);
 		DrawSaddlebagGroup(configuration);
-		DailyMapSettings.Draw(configuration);
-		DrawMysteriousGroup(configuration);
 		DrawPartyGroup(configuration);
 		MarketSettings.Draw(configuration, catalog);
 		DrawTiersIntro();
@@ -133,20 +131,6 @@ internal static class MapSettings
 			if (SettingsControls.ToggleRow(Loc.T(L.Maps.SaddlebagLabel), Loc.T(L.Maps.SaddlebagHelp), "##atm_maps_saddlebag", ref value))
 			{
 				configuration.SaddlebagMaps = value;
-				configuration.SaveDebounced();
-			}
-		}
-		Gw.EndSection();
-	}
-
-	private static void DrawMysteriousGroup(Configuration configuration)
-	{
-		if (Gw.BeginSection(Loc.T(L.Maps.MysteriousGroup)))
-		{
-			bool value = configuration.BuyMysteriousMaps;
-			if (SettingsControls.ToggleRow(Loc.T(L.Maps.MysteriousLabel), Loc.T(L.Maps.MysteriousHelp), "##atm_maps_mysterious", ref value))
-			{
-				configuration.BuyMysteriousMaps = value;
 				configuration.SaveDebounced();
 			}
 		}

@@ -13,7 +13,6 @@ using ShiroAutoTreasureMaps.Core.Game;
 using ShiroAutoTreasureMaps.Core.Game.Ops;
 using ShiroAutoTreasureMaps.Core.Game.Player;
 using ShiroAutoTreasureMaps.Core.Game.Watchers;
-using ShiroAutoTreasureMaps.Core.Gather;
 using ShiroAutoTreasureMaps.Core.Ipc;
 using ShiroAutoTreasureMaps.Core.Localization;
 using ShiroAutoTreasureMaps.Core.Travel;
@@ -505,48 +504,6 @@ public abstract class AutoCommon : AutoTask
 	private const int FightTickFrames = 15;
 
 	private const int AggroClearMs = 45000;
-
-	private const int GatherReplyWaitMs = 5000;
-
-	private const float GatherAreaArriveMeters = 30f;
-
-	private const float GatherSweepArriveMeters = 15f;
-
-	private const float GatherSweepMergeMeters = 40f;
-
-	private const float GatherNodeArriveMeters = 4f;
-
-	private const float GatherNodeStandOffMeters = 2.5f;
-
-	private const int GatherNodeLookMs = 3000;
-
-	private const int GatherItemsWaitMs = 2000;
-
-	private const int GatherActionStartWaitMs = 2500;
-
-	private const int GatherActionEndWaitMs = 8000;
-
-	private const int GatherResultWaitMs = 10000;
-
-	private const int MaxMapAttempts = 3;
-
-	private const int GatherCloseWaitMs = 3000;
-
-	private const int MaxNodeGathers = 12;
-
-	private const uint MapBagSlots = 1u;
-
-	private const int GatherSettleMs = 300;
-
-	private const int GatherPollFrames = 3;
-
-	private const int LeaveAttackersMs = 60000;
-
-	private const float LeaveArriveMeters = 5f;
-
-	private const int SwitchBackRetryMs = 3000;
-
-	private Vector3? gatherRetreat;
 
 	private const int GuardQuietMs = 3000;
 
@@ -2642,7 +2599,7 @@ public abstract class AutoCommon : AutoTask
 					quietSince = 0L;
 				}
 				await KeepCombatAutomation("dungeon-fight");
-				ManageDungeonTarget(context.Profile, context.Config.DungeonMandragorasInOrder, "dungeon-fight");
+				ManageDungeonTarget(context.Profile, "dungeon-fight");
 				await NextFrame(15);
 			}
 			if (!CancelToken.IsCancellationRequested)
@@ -2659,7 +2616,7 @@ public abstract class AutoCommon : AutoTask
 
 	private static long dungeonFallbackOnlySince;
 
-	private protected bool ManageDungeonTarget(DungeonProfile profile, bool mandragorasInOrder, string scope)
+	private protected bool ManageDungeonTarget(DungeonProfile profile, string scope)
 	{
 		IPlayerCharacter localPlayer = ECommons.DalamudServices.Svc.Objects.LocalPlayer;
 		if (localPlayer == null || localPlayer.IsDead)
@@ -2684,8 +2641,6 @@ public abstract class AutoCommon : AutoTask
 		float normalDistance = float.MaxValue;
 		float combatBonusDistance = float.MaxValue;
 		float mandragoraDistance = float.MaxValue;
-		int mandragoraRank = int.MaxValue;
-		int mandragoraOrder = int.MaxValue;
 		IObjectTable objects = ECommons.DalamudServices.Svc.Objects;
 		for (int i = 0; i < objects.Length; i++)
 		{
@@ -2724,28 +2679,17 @@ public abstract class AutoCommon : AutoTask
 				}
 				break;
 			case DungeonEnemyKind.Mandragora:
-			{
-				int order = DungeonEnemyTypes.MandragoraOrder(profile, battleNpc);
-				int rank = (mandragorasInOrder ? order : 0);
-				if (rank < mandragoraRank || (rank == mandragoraRank && distanceSquared < mandragoraDistance))
+				if (distanceSquared < mandragoraDistance)
 				{
-					mandragoraRank = rank;
-					mandragoraOrder = order;
 					mandragoraDistance = distanceSquared;
 					mandragora = battleNpc;
 				}
 				break;
 			}
-			}
 		}
 		IBattleNpc fallback = null;
 		DungeonEnemyKind fallbackKind = DungeonEnemyKind.Normal;
-		if (mandragorasInOrder)
-		{
-			fallback = mandragora ?? combatBonus;
-			fallbackKind = ((mandragora != null) ? DungeonEnemyKind.Mandragora : DungeonEnemyKind.CombatBonus);
-		}
-		else if (combatBonus != null && (mandragora == null || combatBonusDistance < mandragoraDistance))
+		if (combatBonus != null && (mandragora == null || combatBonusDistance < mandragoraDistance))
 		{
 			fallback = combatBonus;
 			fallbackKind = DungeonEnemyKind.CombatBonus;
@@ -2785,15 +2729,7 @@ public abstract class AutoCommon : AutoTask
 		DungeonEnemyKind? currentKind = (currentValid ? new DungeonEnemyKind?(DungeonEnemyTypes.Of(profile, current)) : null);
 		if (looseThreat == null && currentValid && currentKind == desiredKind)
 		{
-			bool keepCurrent = desiredKind != DungeonEnemyKind.Mandragora;
-			if (desiredKind == DungeonEnemyKind.Mandragora)
-			{
-				keepCurrent = !mandragorasInOrder || DungeonEnemyTypes.MandragoraOrder(profile, current) == mandragoraOrder;
-			}
-			if (keepCurrent)
-			{
-				desired = current;
-			}
+			desired = current;
 		}
 		if (looseThreat != null)
 		{
@@ -3410,7 +3346,7 @@ public abstract class AutoCommon : AutoTask
 		{
 			return;
 		}
-		if (MapGatherTable.IsGathererClassJob(GearsetSwitcher.CurrentClassJobId()))
+		if (GearsetSwitcher.OnGathererClass())
 		{
 			Diag(scope + ": in combat on a gatherer (" + ConditionTag() + "); not fighting", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Fight.cs");
 			return;
@@ -3452,518 +3388,6 @@ public abstract class AutoCommon : AutoTask
 			await SafeDismount(scope + "-aggro-dismount");
 		}
 		CombatAutomation.EnsureActive(scope);
-	}
-
-	private protected async Task<bool> ReturnFromGatherer()
-	{
-		if (GatherGearsetReturn.Settling)
-		{
-			await WaitUntilTimed(() => !GatherGearsetReturn.Settling, 10000, "gather-return-settle", 1);
-		}
-		if (!GatherGearsetReturn.TryGetOwed(out var owed))
-		{
-			return true;
-		}
-		Diag("Gather: the character is still on " + GearsetSwitcher.ClassJobLabel(GearsetSwitcher.CurrentClassJobId()) + " from an earlier gather; switching back first", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Gather.cs");
-		return await SwitchBack(owed, "gather-return");
-	}
-
-	private protected async Task<GatherAnswer> GatherDailyMap(DailyMapPlan plan, int maxVisits)
-	{
-		await FightOffAttackers("gather");
-		if (CancelToken.IsCancellationRequested)
-		{
-			return GatherAnswer.Cancelled;
-		}
-		if (ECommons.DalamudServices.Svc.Condition[ConditionFlag.InCombat])
-		{
-			return GatherAnswer.Failed(L.Gather.ReasonInCombat);
-		}
-		GearsetReturn memory = GatherGearsetReturn.Remember(plan.ClassJobId);
-		try
-		{
-			GatherAnswer answer = await SwitchAndGather(plan, maxVisits, "gather");
-			if (CancelToken.IsCancellationRequested)
-			{
-				return GatherAnswer.Cancelled with
-				{
-					MapItemId = answer.MapItemId
-				};
-			}
-			if (await SwitchBack(memory, "gather-switch-back"))
-			{
-				return answer;
-			}
-			return CancelToken.IsCancellationRequested ? GatherAnswer.Cancelled with
-			{
-				MapItemId = answer.MapItemId
-			} : GatherAnswer.Failed(L.Gather.ReasonSwitchBackFailed)with
-			{
-				MapItemId = answer.MapItemId
-			};
-		}
-		finally
-		{
-			LetGoOfGearset();
-		}
-	}
-
-	private protected async Task<AllowanceReading> RefreshAllowance(string reason)
-	{
-		MapAllowance.Request(reason);
-		return (await WaitUntilTimed(() => !MapAllowance.ReplyPending, 5000, "allowance reply")) ? MapAllowance.Read() : default(AllowanceReading);
-	}
-
-	private static void LetGoOfGearset()
-	{
-		GatherGearsetReturn.Release();
-		if (GatherGearsetReturn.TryGetOwed(out var owed))
-		{
-			GatherGearsetReturn.Ask(in owed, "gather cut short");
-		}
-	}
-
-	private async Task<GatherAnswer> SwitchAndGather(DailyMapPlan plan, int maxVisits, string scope)
-	{
-		Status = "Switching to the gatherer";
-		switch (await GearsetSwitcher.EquipFor(plan.ClassJobId, plan.GearsetIndex, CancelToken))
-		{
-		case GearsetSwitchResult.Cancelled:
-			return GatherAnswer.Cancelled;
-		case GearsetSwitchResult.InCombat:
-			return GatherAnswer.Failed(L.Gather.ReasonInCombat);
-		case GearsetSwitchResult.NoGearset:
-			return GatherAnswer.Failed((plan.Gatherer == Gatherer.Miner) ? L.Gather.ReasonNoMinerGearset : L.Gather.ReasonNoBotanistGearset);
-		case GearsetSwitchResult.Refused:
-		case GearsetSwitchResult.TimedOut:
-			return GatherAnswer.Failed(L.Gather.ReasonSwitchFailed);
-		default:
-			return await GatherInArea(plan, maxVisits, scope);
-		}
-	}
-
-	private async Task<GatherAnswer> GatherInArea(DailyMapPlan plan, int maxVisits, string scope)
-	{
-		MapGatherArea area = plan.Area;
-		Vector3 vector = NearestKnownNode(in area, area.Centre);
-		gatherRetreat = AetherytePosition(in area) ?? vector;
-		Diag($"Gather: base {area.BaseId} in {TerritoryNames.Of(area.TerritoryId)} for {plan.Group.MapItemIds.Length} map(s) of level {plan.Group.Level}, up to {maxVisits} node(s)", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Gather.cs");
-		if (UnderAttack())
-		{
-			return await LeaveAttackers(scope + "-start");
-		}
-		Status = "Travelling to the gathering area";
-		bool flag = await TravelTo(area.TerritoryId, vector, 30f);
-		if (UnderAttack())
-		{
-			return await LeaveAttackers(scope + "-travel");
-		}
-		if (!flag)
-		{
-			return CancelToken.IsCancellationRequested ? GatherAnswer.Cancelled : GatherAnswer.Failed(L.Gather.ReasonTravelFailed);
-		}
-		List<GatherNodeKey> standing = new List<GatherNodeKey>();
-		bool[] searched = new bool[area.Nodes.Length];
-		for (int visit = 1; visit <= maxVisits; visit++)
-		{
-			IGameObject gameObject = await FindGatherNode(area, standing, searched, scope);
-			if (CancelToken.IsCancellationRequested)
-			{
-				return GatherAnswer.Cancelled;
-			}
-			if (UnderAttack())
-			{
-				return await LeaveAttackers(scope + "-search");
-			}
-			if (gameObject == null)
-			{
-				Diag($"Gather: no live node of base {area.BaseId} left to open after {visit - 1} visit(s)", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Gather.cs");
-				return GatherAnswer.NoMap((visit == 1) ? L.Gather.ReasonNoNode : L.Gather.ReasonNoMap);
-			}
-			GatherAnswer result = await VisitNode(plan, gameObject, standing, $"{scope}-node#{visit}");
-			if (result.Outcome != GatherOutcome.NoMap)
-			{
-				return result;
-			}
-			Array.Clear(searched);
-		}
-		Diag($"Gather: opened {maxVisits} node(s) without the map", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Gather.cs");
-		return GatherAnswer.NoMap(L.Gather.ReasonNoMap);
-	}
-
-	private async Task<IGameObject?> FindGatherNode(MapGatherArea area, List<GatherNodeKey> standing, bool[] searched, string scope)
-	{
-		if (await WaitUntilTimed(() => GatherOps.FindLiveNode(in area, standing) != null, 3000, scope + "-look"))
-		{
-			return GatherOps.FindLiveNode(in area, standing);
-		}
-		ImmutableArray<Vector3> nodes = area.Nodes;
-		while (!CancelToken.IsCancellationRequested && !UnderAttack())
-		{
-			int num = NextSearchSpot(nodes.AsSpan(), searched);
-			if (num < 0)
-			{
-				return null;
-			}
-			MarkSearched(nodes.AsSpan(), searched, num);
-			Status = "Looking for a gathering node";
-			await TravelTo(area.TerritoryId, nodes[num], 15f);
-			if (await WaitUntilTimed(() => GatherOps.FindLiveNode(in area, standing) != null, 3000, scope + "-look"))
-			{
-				return GatherOps.FindLiveNode(in area, standing);
-			}
-		}
-		return null;
-	}
-
-	private async Task<GatherAnswer> VisitNode(DailyMapPlan plan, IGameObject node, List<GatherNodeKey> standing, string scope)
-	{
-		GatherNodeKey key = GatherOps.KeyOf(node);
-		ulong objectId = node.GameObjectId;
-		Status = "Heading to a gathering node";
-		Diag($"{scope}: node {node.BaseId} at {FormatPosition(node.Position)}, {DistanceTo(node.Position):F0}m away", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Gather.cs");
-		if (DistanceTo(node.Position) > 4f)
-		{
-			await TravelTo(plan.Area.TerritoryId, node.Position, 4f);
-		}
-		if (UnderAttack())
-		{
-			return await LeaveAttackers(scope);
-		}
-		if (CancelToken.IsCancellationRequested)
-		{
-			return GatherAnswer.Cancelled;
-		}
-		if (ECommons.DalamudServices.Svc.Condition[ConditionFlag.Mounted])
-		{
-			await LandAndDismount(key.Position, 2.5f, scope + "-land");
-		}
-		IGameObject target = await ApproachObject(() => GatherOps.FindById(objectId), "the gathering node", scope);
-		bool flag = target == null;
-		if (!flag)
-		{
-			flag = !(await ReadyToInteract(scope));
-		}
-		bool flag2 = flag;
-		if (!flag2)
-		{
-			flag2 = !(await InteractWithObject(target, GatherOps.WindowOpen, scope));
-		}
-		if (flag2)
-		{
-			if (UnderAttack())
-			{
-				return await LeaveAttackers(scope);
-			}
-			if (CancelToken.IsCancellationRequested)
-			{
-				return GatherAnswer.Cancelled;
-			}
-			Diag(scope + ": could not open the node; leaving it", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Gather.cs");
-			standing.Add(key);
-			return GatherAnswer.NoMap(L.Gather.ReasonNoMap);
-		}
-		await WaitUntilTimed(GatherOps.HasItems, 2000, scope + "-items", 3);
-		return await WorkNode(plan, key, standing, scope);
-	}
-
-	private async Task<GatherAnswer> WorkNode(DailyMapPlan plan, GatherNodeKey key, List<GatherNodeKey> standing, string scope)
-	{
-		Plugin plugin = Plugin.Instance;
-		ImmutableArray<uint> mapItemIds = plan.Group.MapItemIds;
-		int refusedSlots = 0;
-		bool reportedSibling = false;
-		for (int gather = 0; gather < 12; gather++)
-		{
-			if (CancelToken.IsCancellationRequested)
-			{
-				GatherOps.Close();
-				return GatherAnswer.Cancelled;
-			}
-			if (UnderAttack())
-			{
-				return await LeaveAttackers(scope);
-			}
-			await WaitUntilTimed(() => GatherOps.WindowOpen() || !GatherOps.Gathering(), 3000, scope + "-window", 1);
-			if (!GatherOps.WindowOpen())
-			{
-				Diag(scope + ": the node is gathered out without showing the map", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Gather.cs");
-				return GatherAnswer.NoMap(L.Gather.ReasonNoMap);
-			}
-			int num = GatherOps.FindSlot(mapItemIds, out var itemId);
-			if (num != -1 && DailyMapPlanner.IsWanted(plugin, itemId))
-			{
-				return await GatherMap(num, itemId, scope);
-			}
-			if (num != -1 && !reportedSibling)
-			{
-				reportedSibling = true;
-				Diag($"{scope}: the node shows map {itemId}, which is switched off or already in the bags; gathering the node out instead", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Gather.cs");
-			}
-			int slot = GatherOps.PickFillerSlot(mapItemIds, refusedSlots, GatherOps.FreeBagSlots() > 1);
-			if (slot == -1)
-			{
-				break;
-			}
-			Status = "Gathering out a node without the map";
-			long since = TreasureMessageWatcher.Now;
-			GatherOps.GatherSlot(slot);
-			if (!(await WaitUntilTimed(() => GatherOps.ActionUnderWay() || !GatherOps.WindowOpen(), 2500, scope + "-gather-start", 1)))
-			{
-				if (Messages.ArrivedSince(1057u, since))
-				{
-					await CloseGatherWindow(scope);
-					return GatherAnswer.Failed(L.Gather.ReasonBagsFull);
-				}
-				refusedSlots |= 1 << slot;
-				Diag($"{scope}: slot {slot} would not gather; trying another", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Gather.cs");
-			}
-			else
-			{
-				await WaitUntilTimed(() => !GatherOps.ActionUnderWay(), 8000, scope + "-gather-end", 1);
-				await DelayMs(300);
-			}
-		}
-		Diag(scope + ": nothing left that this gatherer can take from the node; leaving it standing", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Gather.cs");
-		await CloseGatherWindow(scope);
-		standing.Add(key);
-		return GatherAnswer.NoMap(L.Gather.ReasonNoMap);
-	}
-
-	private async Task<GatherAnswer> GatherMap(int slot, uint mapItemId, string scope)
-	{
-		Status = "Gathering the map";
-		GatherAnswer answer = GatherAnswer.Failed(L.Gather.ReasonNotConfirmed);
-		for (int attempt = 1; attempt <= 3; attempt++)
-		{
-			Diag($"{scope}: the node shows map {mapItemId} in slot {slot}; gathering it (try {attempt}/{3})", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Gather.cs");
-			long now = TreasureMessageWatcher.Now;
-			GatherOps.GatherSlot(slot);
-			GatherAnswer? result = await WaitForGatherResult(mapItemId, now);
-			if (CancelToken.IsCancellationRequested)
-			{
-				GatherOps.Close();
-				return GatherAnswer.Cancelled;
-			}
-			await WaitUntilTimed(() => !GatherOps.ActionUnderWay(), 8000, scope + "-map-end", 1);
-			if (result.HasValue)
-			{
-				GatherAnswer valueOrDefault = result.GetValueOrDefault();
-				answer = valueOrDefault;
-				break;
-			}
-			await WaitUntilTimed(() => GatherOps.WindowOpen() || !GatherOps.Gathering(), 3000, scope + "-map-window", 1);
-			if (GatherOps.ItemAt(slot) != mapItemId)
-			{
-				break;
-			}
-		}
-		Diag((answer.Outcome == GatherOutcome.Gathered) ? $"{scope}: map {mapItemId} gathered" : (scope + ": the map was not gathered (" + answer.Reason.Key + ")"), "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Gather.cs");
-		await CloseGatherWindow(scope);
-		return answer;
-	}
-
-	private async Task<GatherAnswer?> WaitForGatherResult(uint mapItemId, long since)
-	{
-		long deadline = Environment.TickCount64 + 10000;
-		while (Environment.TickCount64 < deadline && !CancelToken.IsCancellationRequested)
-		{
-			GatherAnswer? gatherAnswer = GatherResultSince(mapItemId, since);
-			if (gatherAnswer.HasValue)
-			{
-				return gatherAnswer.GetValueOrDefault();
-			}
-			await NextFrame(3);
-		}
-		return null;
-	}
-
-	private static GatherAnswer? GatherResultSince(uint mapItemId, long since)
-	{
-		if (Messages.TryGetLatest(1053u, since, out var message) && message.TryGetParameter(0, out var value) && value == (int)mapItemId)
-		{
-			return GatherAnswer.Gathered(mapItemId);
-		}
-		if (Plugin.Instance.Catalog.TryGetByTimewornItem(mapItemId, out var tier) && MapBag.TryFind(Plugin.Instance.Catalog, tier.Rank, out var _))
-		{
-			return GatherAnswer.Gathered(mapItemId);
-		}
-		if (Messages.ArrivedSince(3526u, since) || Messages.ArrivedSince(5544u, since))
-		{
-			return GatherAnswer.AllowanceUsed;
-		}
-		if (Messages.ArrivedSince(3524u, since))
-		{
-			return GatherAnswer.Failed(L.Gather.ReasonAlreadyCarrying);
-		}
-		if (Messages.ArrivedSince(5545u, since))
-		{
-			return GatherAnswer.Failed(L.Gather.ReasonRateZero);
-		}
-		if (!Messages.ArrivedSince(1057u, since))
-		{
-			return null;
-		}
-		return GatherAnswer.Failed(L.Gather.ReasonBagsFull);
-	}
-
-	private async Task CloseGatherWindow(string scope)
-	{
-		if (GatherOps.Gathering() || GatherOps.WindowOpen())
-		{
-			GatherOps.Close();
-			if (!(await WaitUntilTimed(() => !GatherOps.Gathering(), 3000, scope + "-close", 1)))
-			{
-				GatherOps.Close();
-			}
-		}
-	}
-
-	private static bool UnderAttack()
-	{
-		if (!ECommons.DalamudServices.Svc.Condition[ConditionFlag.InCombat])
-		{
-			return IsKnockedOut();
-		}
-		return true;
-	}
-
-	private async Task<GatherAnswer> LeaveAttackers(string scope)
-	{
-		Warn(scope + ": attacked while on the gatherer (" + ConditionTag() + "); leaving instead of fighting", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Gather.cs");
-		GatherOps.Close();
-		await LeaveCombat(scope);
-		return CancelToken.IsCancellationRequested ? GatherAnswer.Cancelled : GatherAnswer.Failed(L.Gather.ReasonAttacked);
-	}
-
-	private async Task LeaveCombat(string scope)
-	{
-		if (!ECommons.DalamudServices.Svc.Condition[ConditionFlag.InCombat] || IsKnockedOut())
-		{
-			return;
-		}
-		Vector3? vector = gatherRetreat;
-		if (!vector.HasValue)
-		{
-			return;
-		}
-		Vector3 retreat = vector.GetValueOrDefault();
-		Status = "Leaving the area: under attack";
-		MovementConfig movement;
-		if (ECommons.DalamudServices.Svc.Condition[ConditionFlag.Mounted])
-		{
-			movement = (ECommons.DalamudServices.Svc.Condition[ConditionFlag.InFlight] ? flightMovement : groundMountMovement);
-		}
-		else
-		{
-			movement = walkMovement;
-		}
-		MoveOp leave = new MoveOp((MoveOp move) => move.MoveInZone(retreat, movement.WithTolerance(5f), () => !ECommons.DalamudServices.Svc.Condition[ConditionFlag.InCombat]));
-		await RunCancellable(leave, 60000, scope + "-leave", IsKnockedOut);
-		Exception fault = leave.Fault;
-		if (fault != null)
-		{
-			Diag(scope + "-leave: faulted: " + fault.Message, "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Gather.cs");
-		}
-		if (ECommons.DalamudServices.Svc.Condition[ConditionFlag.InCombat])
-		{
-			Warn($"{scope}-leave: still in combat after {60}s", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Gather.cs");
-		}
-	}
-
-	private async Task<bool> SwitchBack(GearsetReturn memory, string scope)
-	{
-		if (GearsetSwitcher.CurrentClassJobId() == memory.ClassJobId)
-		{
-			GatherGearsetReturn.Done();
-			return true;
-		}
-		Status = "Switching back to your gearset";
-		await CloseGatherWindow(scope);
-		await LeaveCombat(scope);
-		GearsetSwitchResult gearsetSwitchResult = await GearsetSwitcher.EquipFor(memory.ClassJobId, memory.GearsetIndex, CancelToken);
-		if (gearsetSwitchResult - 3 <= GearsetSwitchResult.NoGearset)
-		{
-			await DelayMs(3000);
-			await LeaveCombat(scope);
-			gearsetSwitchResult = await GearsetSwitcher.EquipFor(memory.ClassJobId, memory.GearsetIndex, CancelToken);
-		}
-		if (gearsetSwitchResult <= GearsetSwitchResult.Switched)
-		{
-			GatherGearsetReturn.Done();
-			return true;
-		}
-		if (!CancelToken.IsCancellationRequested)
-		{
-			Warn($"{scope}: could not switch back to {GearsetSwitcher.ClassJobLabel(memory.ClassJobId)} ({gearsetSwitchResult}, {ConditionTag()})", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Gather.cs");
-		}
-		return false;
-	}
-
-	private static Vector3 NearestKnownNode(in MapGatherArea area, Vector3 point)
-	{
-		ReadOnlySpan<Vector3> readOnlySpan = area.Nodes.AsSpan();
-		Vector3 result = readOnlySpan[0];
-		float num = float.MaxValue;
-		for (int i = 0; i < readOnlySpan.Length; i++)
-		{
-			float num2 = GroundDistance.SquaredBetween(point, readOnlySpan[i]);
-			if (num2 < num)
-			{
-				num = num2;
-				result = readOnlySpan[i];
-			}
-		}
-		return result;
-	}
-
-	private static Vector3? AetherytePosition(in MapGatherArea area)
-	{
-		ReadOnlySpan<ZoneAetheryte> span = ZoneAetherytes.TeleportableIn(area.TerritoryId).Span;
-		for (int i = 0; i < span.Length; i++)
-		{
-			if (span[i].Id == area.AetheryteId)
-			{
-				return span[i].Position;
-			}
-		}
-		return null;
-	}
-
-	private static int NextSearchSpot(ReadOnlySpan<Vector3> nodes, bool[] searched)
-	{
-		IPlayerCharacter localPlayer = ECommons.DalamudServices.Svc.Objects.LocalPlayer;
-		if (localPlayer == null)
-		{
-			return -1;
-		}
-		Vector3 position = localPlayer.Position;
-		int result = -1;
-		float num = float.MaxValue;
-		for (int i = 0; i < nodes.Length; i++)
-		{
-			if (!searched[i])
-			{
-				float num2 = GroundDistance.SquaredBetween(position, nodes[i]);
-				if (num2 < num)
-				{
-					num = num2;
-					result = i;
-				}
-			}
-		}
-		return result;
-	}
-
-	private static void MarkSearched(ReadOnlySpan<Vector3> nodes, bool[] searched, int spot)
-	{
-		for (int i = 0; i < nodes.Length; i++)
-		{
-			if (GroundDistance.SquaredBetween(nodes[spot], nodes[i]) <= 1600f)
-			{
-				searched[i] = true;
-			}
-		}
 	}
 
 	private async Task<FightEnd> FightGuards(MapInProgress map)
@@ -6965,48 +6389,5 @@ public abstract class AutoCommon : AutoTask
 	internal Task<bool> DismountViaOp(string label, int watchdogMs = 30000, Func<bool>? abortIf = null)
 	{
 		return RunCancellable(new MoveOp((MoveOp move) => move.DismountNow()), watchdogMs, label, abortIf);
-	}
-
-	internal async Task<bool> ChangeWorld(uint worldId, string scope, uint gatewayAetheryteId = 0u)
-	{
-		if (Worlds.Current == worldId)
-		{
-			return true;
-		}
-		LifestreamIPC lifestream = LifestreamIPC.Instance;
-		string name = Worlds.NameOf(worldId);
-		if (!lifestream.IsAvailable)
-		{
-			Warn(scope + ": Lifestream is not loaded, so the run cannot travel to " + name + ".", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.World.cs");
-			return false;
-		}
-		if (lifestream.IsBusy())
-		{
-			Warn(scope + ": Lifestream is busy with something else, so the run does not travel to " + name + ".", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.World.cs");
-			return false;
-		}
-		await PrepareForTeleport(scope);
-		if (!(await HumanDelay(HumanAction.Teleport, scope)))
-		{
-			return false;
-		}
-		using (CancelToken.Register(lifestream.Abort))
-		{
-			Status = "Travelling to " + name;
-			Diag($"{scope}: asking Lifestream to visit {name} ({worldId}) from {Worlds.NameOf(Worlds.Current)}, gateway aetheryte {(LifestreamIPC.IsGateway(gatewayAetheryteId) ? gatewayAetheryteId.ToString() : "Lifestream default")}.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.World.cs");
-			lifestream.ChangeWorld(name, gatewayAetheryteId);
-			if (!(await WaitUntilTimed(() => Worlds.Current == worldId && !lifestream.IsBusy() && !ECommons.DalamudServices.Svc.Condition[ConditionFlag.BetweenAreas] && !ECommons.DalamudServices.Svc.Condition[ConditionFlag.BetweenAreas51] && NpcInteraction.PlayerReady(), 180000, scope + "-world")))
-			{
-				lifestream.Abort();
-				if (!CancelToken.IsCancellationRequested)
-				{
-					Warn($"{scope}: did not reach {name} within {180}s; still on {Worlds.NameOf(Worlds.Current)}.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.World.cs");
-				}
-				return false;
-			}
-			Diag($"{scope}: on {name} now, in {TerritoryNames.Of(ECommons.DalamudServices.Svc.ClientState.TerritoryType)}.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.World.cs");
-			await WaitForNavmeshReady(30000);
-			return !CancelToken.IsCancellationRequested;
-		}
 	}
 }

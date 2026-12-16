@@ -4,12 +4,10 @@ namespace ShiroAutoTreasureMaps.Core.Supply;
 
 internal static class MapSupplyChain
 {
-	private static readonly IMapSupplyStep[] steps = new IMapSupplyStep[5]
+	private static readonly IMapSupplyStep[] steps = new IMapSupplyStep[3]
 	{
 		new BagSupplyStep(),
 		new SaddlebagSupplyStep(),
-		new GatherSupplyStep(),
-		new MysteriousMapSupplyStep(),
 		new MarketSupplyStep()
 	};
 

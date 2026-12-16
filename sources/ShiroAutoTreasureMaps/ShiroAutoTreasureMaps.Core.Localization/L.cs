@@ -399,6 +399,8 @@ internal static class L
 
 		public static readonly LocString Items = new LocString("history.items", "Items gained");
 
+		public static readonly LocString MapsGathered = new LocString("gather.mapsGathered", "Maps gathered");
+
 		public static readonly LocString TileTomestones = new LocString("history.tile.tomestones", "Tomestones");
 
 		public static readonly LocString EndedBy = new LocString("history.endedBy", "Ended");
@@ -486,7 +488,6 @@ internal static class L
 
 		public static readonly LocString PurposeRotationSolver = new LocString("plugins.purpose.rotationSolver", "Damage rotation in Henched mode against the target chosen by this plugin.");
 
-		public static readonly LocString PurposeLifestream = new LocString("plugins.purpose.lifestream", "World visits, to buy maps on the cheapest world of the data centre.");
 	}
 
 	internal static class Log
@@ -575,6 +576,13 @@ internal static class L
 		public static readonly LocString New = new LocString("changelog.new", "New");
 
 		public static readonly LocPlural Changes = new LocPlural("changelog.changes", "{0} change", "{0} changes");
+
+		public static readonly LocString[] Release1638 = new LocString[3]
+		{
+			new LocString("changelog.r1638.1", "Removed the daily gathering supply source: runs no longer switch to Miner or Botanist gearsets, travel to gathering nodes, or gather the daily timeworn map"),
+			new LocString("changelog.r1638.2", "Removed Mysterious Map purchases with Allagan Tomestones of Poetics"),
+			new LocString("changelog.r1638.3", "Removed cross-world market buying, Lifestream travel, and the kill-mandragoras-in-order setting. Map supply is now simpler: bags, then the chocobo saddlebag, then the market board on the current world")
+		};
 
 		public static readonly LocString[] Release1637 = new LocString[3]
 		{
@@ -998,11 +1006,8 @@ internal static class L
 
 
 
-		public static readonly LocString MandragorasInOrder = new LocString("dungeon.mandragorasInOrder", "Kill the mandragora party in order");
 
-		public static readonly LocString MandragorasInOrderHelp = new LocString("dungeon.mandragorasInOrderHelp", "The five mandragoras are killed by the numbers over their heads: onion, eggplant, garlic, tomato, then the queen. With both settings on, bonus enemies still come first.");
 
-		public static readonly LocString MandragorasSoloNote = new LocString("dungeon.mandragorasSoloNote", "Not recommended solo: area attacks and the rotation's own picks can kill them out of order, which loses the full reward.");
 
 		public static readonly LocString GroupLure = new LocString("dungeon.group.lure", "Gambler's Lure");
 
@@ -1053,115 +1058,6 @@ internal static class L
 		public static readonly LocString FeverPauseHelp = new LocString("dungeon.fever.pauseHelp", "When the vault spoiler announces three coffers, auto treasure stops all automation and waits while you play the fever dream by hand. It resumes by itself after 30 minutes if you have not taken over. Auto work is not affected.");
 
 		public static readonly LocString StatusFeverPause = new LocString("dungeon.fever.statusPause", "Fever dream forecast: hands off, play it yourself");
-	}
-
-	internal static class Gather
-	{
-		public static readonly LocString Group = new LocString("gather.group", "Daily map");
-
-		public static readonly LocString Enabled = new LocString("gather.enabled", "Gather the daily map");
-
-		public static readonly LocString EnabledHelp = new LocString("gather.enabledHelp", "Once a day the game lets each character gather one timeworn map as a Miner or Botanist. When the run has no map left, it switches to the gatherer's gearset, gathers the map, switches back to your gearset and deciphers it.");
-
-		public static readonly LocString Gatherer = new LocString("gather.gatherer", "Gatherer");
-
-		public static readonly LocString GathererHelp = new LocString("gather.gathererHelp", "Which class gathers the map. Its gearset is found by class, wherever it sits in your gearset list.");
-
-		public static readonly LocString GathererAutomaticName = new LocString("gather.gatherer.automatic.name", "Automatic");
-
-		public static readonly LocString GathererAutomaticDetail = new LocString("gather.gatherer.automatic.detail", "Whichever of your Miner and Botanist gearsets has the higher level, the Botanist on a tie.");
-
-		public static readonly LocString GathererMinerName = new LocString("gather.gatherer.miner.name", "Miner");
-
-		public static readonly LocString GathererMinerDetail = new LocString("gather.gatherer.miner.detail", "Always gather as a Miner.");
-
-		public static readonly LocString GathererBotanistName = new LocString("gather.gatherer.botanist.name", "Botanist");
-
-		public static readonly LocString GathererBotanistDetail = new LocString("gather.gatherer.botanist.detail", "Always gather as a Botanist.");
-
-		public static readonly LocString Visits = new LocString("gather.visits", "Nodes per attempt");
-
-		public static readonly LocString VisitsHelp = new LocString("gather.visitsHelp", "How many nodes one attempt opens before it gives up until the next run. A node shows the map only by chance, so a node without it is gathered out to bring up the next one.");
-
-		public static readonly LocString VisitsFormat = new LocString("gather.visitsFormat", "%d nodes");
-
-		public static readonly LocString TierNote = new LocString("gather.tierNote", "The map gathered is the highest enabled tier the gatherer's level allows, skipping tiers already in your bags. A Miner skips one level 100 tier, as its only Miner nodes hold nothing but collectables. Map tiers below chooses which tiers are enabled.");
-
-		public static readonly LocString LineAvailable = new LocString("gather.line.available", "Daily map: available now");
-
-		public static readonly LocString LineWaiting = new LocString("gather.line.waiting", "Daily map: in {0}");
-
-		public static readonly LocString LineOff = new LocString("gather.line.off", "Daily map: off");
-
-		public static readonly LocString LineChecking = new LocString("gather.line.checking", "Daily map: checking…");
-
-		public static readonly LocString HoursMinutes = new LocString("gather.hoursMinutes", "{0} h {1} min");
-
-		public static readonly LocString Minutes = new LocString("gather.minutes", "{0} min");
-
-		public static readonly LocString ReasonOff = new LocString("gather.reason.off", "Gathering the daily map is switched off.");
-
-		public static readonly LocString ReasonUnknown = new LocString("gather.reason.unknown", "The daily map allowance has not been read from the server yet.");
-
-		public static readonly LocString ReasonNotYet = new LocString("gather.reason.notYet", "The next daily map can be gathered in {0}.");
-
-		public static readonly LocString ReasonNoGearset = new LocString("gather.reason.noGearset", "No Miner or Botanist gearset was found. Save one in the gearset list first.");
-
-		public static readonly LocString ReasonNoMinerGearset = new LocString("gather.reason.noMinerGearset", "No Miner gearset was found. Save one in the gearset list first.");
-
-		public static readonly LocString ReasonNoBotanistGearset = new LocString("gather.reason.noBotanistGearset", "No Botanist gearset was found. Save one in the gearset list first.");
-
-		public static readonly LocString ReasonLevelTooLow = new LocString("gather.reason.levelTooLow", "The gatherer's level is below every enabled map tier it could gather.");
-
-		public static readonly LocString ReasonNoEnabledTier = new LocString("gather.reason.noEnabledTier", "None of the map tiers a gatherer can find is enabled in Settings, Maps.");
-
-		public static readonly LocString ReasonAlreadyHeld = new LocString("gather.reason.alreadyHeld", "Your bags already hold every map tier the gatherer could gather, and only one of each fits.");
-
-		public static readonly LocString ReasonBagsFull = new LocString("gather.reason.bagsFull", "Your bags are full.");
-
-		public static readonly LocString ReasonInCombat = new LocString("gather.reason.inCombat", "The character stayed in combat, so the gearset could not be changed.");
-
-		public static readonly LocString ReasonSwitchFailed = new LocString("gather.reason.switchFailed", "The game did not switch to the gatherer's gearset.");
-
-		public static readonly LocString ReasonTravelFailed = new LocString("gather.reason.travelFailed", "Could not reach the gathering area.");
-
-		public static readonly LocString ReasonNoNode = new LocString("gather.reason.noNode", "No gathering node of the area could be found.");
-
-		public static readonly LocString ReasonNoMap = new LocString("gather.reason.noMap", "None of the nodes opened showed the map. The next run tries again.");
-
-		public static readonly LocString ReasonLimitReached = new LocString("gather.reason.limitReached", "The game says today's map has already been gathered.");
-
-		public static readonly LocString ReasonAlreadyCarrying = new LocString("gather.reason.alreadyCarrying", "You already carry that map, and only one fits.");
-
-		public static readonly LocString ReasonRateZero = new LocString("gather.reason.rateZero", "The map's gathering rate is 0%. The gatherer's Gathering stat is too low.");
-
-		public static readonly LocString ReasonNotConfirmed = new LocString("gather.reason.notConfirmed", "The game never confirmed the map was gathered.");
-
-		public static readonly LocString ReasonAttacked = new LocString("gather.reason.attacked", "The gatherer was attacked, so it left the area instead of fighting.");
-
-		public static readonly LocString ReasonSwitchBackFailed = new LocString("gather.reason.switchBackFailed", "Could not switch back to your gearset. Switch back by hand before going on.");
-
-		public static readonly LocString ChatStarted = new LocString("gather.chat.started", "Gathering the daily map as a {0} in {1}.");
-
-		public static readonly LocString ChatGathered = new LocString("gather.chat.gathered", "Gathered {0}.");
-
-		public static readonly LocString ChatNoMap = new LocString("gather.chat.noMap", "No daily map this time. {0}");
-
-		public static readonly LocString ChatFailed = new LocString("gather.chat.failed", "Could not gather the daily map. {0}");
-
-		public static readonly LocString ChatRefused = new LocString("gather.chat.refused", "Cannot gather the daily map right now. {0}");
-
-		public static readonly LocString ChatNotRunning = new LocString("gather.chat.notRunning", "No gather is under way.");
-
-		public static readonly LocString ChatStopped = new LocString("gather.chat.stopped", "Gather stopped.");
-
-		public static readonly LocString CommandHelp = new LocString("gather.commandHelp", "/atm gather - gather today's timeworn map once as a Miner or Botanist\n/atm gather stop - stop the gathering");
-
-		public static readonly LocString PhaseGathering = new LocString("gather.phase", "Gathering");
-
-		public static readonly LocString MapsGathered = new LocString("gather.mapsGathered", "Maps gathered");
-
-		public static readonly LocString ReasonNoReturnGearset = new LocString("gather.reason.noReturnGearset", "No gearset holds the class you are on, so the gather could not switch you back. Save one in the gearset list first.");
 	}
 
 	internal static class Goto
@@ -1399,38 +1295,6 @@ internal static class L
 
 		public static readonly LocString SaddlebagChatFailed = new LocString("maps.saddlebag.chat.failed", "Could not take {0} out of the saddlebag. {1}");
 
-		public static readonly LocString MysteriousGroup = new LocString("maps.mysterious.group", "Mysterious Map");
-
-		public static readonly LocString MysteriousLabel = new LocString("maps.mysterious.label", "Buy Mysterious Maps with tomestones");
-
-		public static readonly LocString MysteriousHelp = new LocString("maps.mysterious.help", "When neither your bags nor the saddlebag hold a map and no daily map can be gathered, the run teleports to Revenant's Toll, trades 75 Allagan Tomestones of Poetics with Auriana for a Mysterious Map, deciphers it and digs it up for alexandrite, all before it turns to the market board. Auriana trades only once you have reached the alexandrite step of the Zodiac weapon quests, and only one Mysterious Map fits in your bags at a time. The run keeps buying until the tomestones run out or a stop condition is met. Off by default.");
-
-		public static readonly LocString MysteriousReasonOff = new LocString("maps.mysterious.reason.off", "Buying Mysterious Maps is off. Settings, Maps turns it on.");
-
-		public static readonly LocString MysteriousReasonTierOff = new LocString("maps.mysterious.reason.tierOff", "The Mysterious Map tier is switched off in Settings, Maps.");
-
-		public static readonly LocString MysteriousReasonHeld = new LocString("maps.mysterious.reason.held", "Your bags already hold a Mysterious Map, and only one fits.");
-
-		public static readonly LocString MysteriousReasonQuest = new LocString("maps.mysterious.reason.quest", "Auriana trades Mysterious Maps only once you have reached the alexandrite step of the Zodiac weapon quests.");
-
-		public static readonly LocString MysteriousReasonTomestones = new LocString("maps.mysterious.reason.tomestones", "Not enough Allagan Tomestones of Poetics for a Mysterious Map.");
-
-		public static readonly LocString MysteriousReasonAetheryte = new LocString("maps.mysterious.reason.aetheryte", "The Revenant's Toll aetheryte is not attuned.");
-
-		public static readonly LocString MysteriousReasonGaveUp = new LocString("maps.mysterious.reason.gaveUp", "A Mysterious Map could not be bought earlier in this run.");
-
-		public static readonly LocString MysteriousReasonTravel = new LocString("maps.mysterious.reason.travel", "Could not reach Auriana in Revenant's Toll.");
-
-		public static readonly LocString MysteriousReasonNoMenu = new LocString("maps.mysterious.reason.noMenu", "Auriana's menu did not offer the Mysterious Map exchange.");
-
-		public static readonly LocString MysteriousReasonNoOffer = new LocString("maps.mysterious.reason.noOffer", "Auriana did not offer a Mysterious Map.");
-
-		public static readonly LocString MysteriousReasonNotReceived = new LocString("maps.mysterious.reason.notReceived", "The Mysterious Map did not reach your bags.");
-
-		public static readonly LocString MysteriousChatBuying = new LocString("maps.mysterious.chat.buying", "Buying a Mysterious Map from Auriana for {0} {1}.");
-
-		public static readonly LocString MysteriousChatFailed = new LocString("maps.mysterious.chat.failed", "Could not buy a Mysterious Map. {0}");
-
 		public static readonly LocString PartyGroup = new LocString("maps.party.group", "Party");
 
 		public static readonly LocString ShareSpotLabel = new LocString("maps.party.shareSpot.label", "Send dig spots to party chat");
@@ -1444,9 +1308,9 @@ internal static class L
 
 		public static readonly LocString Enabled = new LocString("market.enabled", "Buy maps on the market board");
 
-		public static readonly LocString EnabledHelp = new LocString("market.enabledHelp", "When your bags hold no enabled map and no daily map can be gathered, the run travels to a market board, buys the cheapest map under its tier's price cap, then deciphers and runs it.");
+		public static readonly LocString EnabledHelp = new LocString("market.enabledHelp", "When neither your bags nor the chocobo saddlebag can supply an enabled map, the run travels to a market board, buys the cheapest map under its tier's price cap, then deciphers and runs it.");
 
-		public static readonly LocString Off = new LocString("market.off", "Off. Runs use only the maps already in your bags.");
+		public static readonly LocString Off = new LocString("market.off", "Off. Runs use only the maps already in your bags or saddlebag.");
 
 		public static readonly LocString Budget = new LocString("market.budget", "Budget per run");
 
@@ -1469,16 +1333,6 @@ internal static class L
 		public static readonly LocString BoardAethernetDetail = new LocString("market.board.aethernet.detail", "The board is reached with an aethernet ride inside the city.");
 
 		public static readonly LocString BoardDistrictDetail = new LocString("market.board.district.detail", "The board stands in another district of the city, reached through the aethernet.");
-
-		public static readonly LocString CrossWorld = new LocString("market.crossWorld", "Buy on the cheapest world");
-
-		public static readonly LocString CrossWorldHelp = new LocString("market.crossWorldHelp", "Before each purchase in a run, look up the map's price across your data centre on Universalis (the plugin sends it the data centre's name and the map's item id) and travel with Lifestream to the world that sells it cheapest. The board there is read again, and the map is dug on that world. When the run ends, the character travels back to the world it started on, unless it logs out or closes the game. Never while you are in a party, and never for a purchase outside a run. Without Lifestream, maps are bought where you stand. Off by default.");
-
-		public static readonly LocString CrossWorldSavings = new LocString("market.crossWorldSavings", "Least saving for a trip");
-
-		public static readonly LocString CrossWorldSavingsHelp = new LocString("market.crossWorldSavingsHelp", "Travel only when the other world sells the map at least this much cheaper than your current world.");
-
-		public static readonly LocString CrossWorldNoLifestream = new LocString("market.crossWorldNoLifestream", "Lifestream is not loaded, so maps are bought on the world you stand on.");
 
 		public static readonly LocString BuyAhead = new LocString("market.buyAhead", "Buy a map ahead");
 
@@ -1550,9 +1404,7 @@ internal static class L
 
 		public static readonly LocString ChatNoneUnderCap = new LocString("market.chat.noneUnderCap", "No {0} is listed at or under {1} gil.");
 
-		public static readonly LocString ChatCheapestWorld = new LocString("market.chat.cheapestWorld", "{0} is cheapest on {1} at {2} gil; travelling there to buy it.");
 
-		public static readonly LocString ChatThrottledWorld = new LocString("market.chat.throttledWorld", "The market board on {0} kept asking to wait; buying on another world.");
 
 		public static readonly LocString ChatBoughtAhead = new LocString("market.chat.boughtAhead", "Bought a second map ahead; the next map needs no trip to the board.");
 

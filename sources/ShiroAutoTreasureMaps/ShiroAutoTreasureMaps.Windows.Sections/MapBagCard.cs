@@ -55,7 +55,7 @@ internal static class MapBagCard
 		float num3 = 30f * globalScale;
 		float num4 = 12f * globalScale;
 		float num5 = 14f * globalScale;
-		Vector2 vector = new Vector2(x, num5 + num * (float)num2 + num4 * 2f + num3 + DailyMapLine.Height() + num5);
+		Vector2 vector = new Vector2(x, num5 + num * (float)num2 + num4 * 2f + num3 + num5);
 		Vector2 max = cursorScreenPos + vector;
 		Paint.Card(windowDrawList, cursorScreenPos, max, 12f * globalScale, Styling.AccentNebula, 0.04f);
 		float num6 = cursorScreenPos.X + 18f * globalScale;
@@ -72,7 +72,6 @@ internal static class MapBagCard
 		num8 += num * (float)num2 + num4;
 		Paint.Hairline(windowDrawList, new Vector2(num6, num8), new Vector2(num7, num8));
 		DrawFooter(plugin, issue, decipherIssue, in pick, num6, num7, num8 + num4, num3);
-		DailyMapLine.Draw(plugin, num6, num7, num8 + num4 + num3);
 		ImGui.SetCursorScreenPos(cursorScreenPos);
 		ImGui.Dummy(vector);
 	}

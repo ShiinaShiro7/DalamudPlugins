@@ -103,7 +103,7 @@ internal static class MiniPlayer
 		ImGui.SetCursorScreenPos(new Vector2(vector.X - num - num2, y));
 		if (Gw.IconButton(stopGlyph, ButtonStyle.Destructive, ButtonSize.Regular, Loc.T(L.Common.StopRun)))
 		{
-			controller.Stop(travelBack: true);
+			controller.Stop();
 		}
 		ImGui.SetCursorScreenPos(cursorScreenPos);
 		ImGui.Dummy(size);

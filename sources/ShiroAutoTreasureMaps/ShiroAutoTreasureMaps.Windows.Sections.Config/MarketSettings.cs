@@ -1,5 +1,4 @@
 using System;
-using ShiroAutoTreasureMaps.Core.External;
 using ShiroAutoTreasureMaps.Core.Localization;
 using ShiroAutoTreasureMaps.Core.Market;
 using ShiroAutoTreasureMaps.Core.Travel;
@@ -28,8 +27,6 @@ internal static class MarketSettings
 	private static readonly NumberField.Buffer budgetBuffer = new NumberField.Buffer();
 
 	private static readonly NumberField.Buffer keepBuffer = new NumberField.Buffer();
-
-	private static readonly NumberField.Buffer savingsBuffer = new NumberField.Buffer();
 
 	private static NumberField.Buffer[] capBuffers = Array.Empty<NumberField.Buffer>();
 
@@ -99,25 +96,6 @@ internal static class MarketSettings
 		{
 			configuration.MarketSaddlebagStore = value7;
 			configuration.SaveDebounced();
-		}
-		bool value5 = configuration.MarketCrossWorld;
-		if (SettingsControls.ToggleRow(Loc.T(L.Market.CrossWorld), Loc.T(L.Market.CrossWorldHelp), "##atm_market_world", ref value5))
-		{
-			configuration.MarketCrossWorld = value5;
-			configuration.SaveDebounced();
-		}
-		if (configuration.MarketCrossWorld)
-		{
-			if (!ExternalPlugins.IsInstalled(ExternalPlugin.Lifestream))
-			{
-				SettingsControls.Note(Loc.T(L.Market.CrossWorldNoLifestream));
-			}
-			int value6 = configuration.MarketCrossWorldMinSavings;
-			if (SettingsControls.NumberRow(Loc.T(L.Market.CrossWorldSavings), Loc.T(L.Market.CrossWorldSavingsHelp), "##atm_market_world_savings", savingsBuffer, ref value6, 100000000, unitFormat))
-			{
-				configuration.MarketCrossWorldMinSavings = value6;
-				configuration.SaveDebounced();
-			}
 		}
 	}
 

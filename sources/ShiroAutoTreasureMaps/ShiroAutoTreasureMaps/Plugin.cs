@@ -8,7 +8,6 @@ using ShiroAutoTreasureMaps.Core.Cleanup;
 using ShiroAutoTreasureMaps.Core.Debug;
 using ShiroAutoTreasureMaps.Core.Dungeon;
 using ShiroAutoTreasureMaps.Core.Game.Watchers;
-using ShiroAutoTreasureMaps.Core.Gather;
 using ShiroAutoTreasureMaps.Core.Localization;
 using ShiroAutoTreasureMaps.Core.Market;
 using ShiroAutoTreasureMaps.Core.Stats;
@@ -157,7 +156,6 @@ public sealed class Plugin : IDalamudPlugin, IDisposable
 	public void Dispose()
 	{
 		Controller.Stop();
-		GatherGearsetReturn.AskBeforeUnload();
 		MarketHooks.DisposeShared();
 		TaskScheduler.UnobservedTaskException -= OnUnobservedTaskException;
 		PluginInterface.UiBuilder.Draw -= OnDraw;
@@ -307,10 +305,6 @@ public sealed class Plugin : IDalamudPlugin, IDisposable
 		{
 			DungeonCommand.Handle(CommandWords.After(text, "dungeon"), this);
 		}
-		else if (CommandWords.StartsWith(text, "gather"))
-		{
-			GatherMapTask.HandleCommand(CommandWords.After(text, "gather"), this);
-		}
 		else if (CommandWords.StartsWith(text, "decipher"))
 		{
 			AutoDecipher.HandleCommand(CommandWords.After(text, "decipher"), this);
@@ -368,7 +362,7 @@ public sealed class Plugin : IDalamudPlugin, IDisposable
 			Svc.Chat.Print("[ATM] " + Loc.T(L.Run.ChatNothingToStop));
 			return;
 		}
-		Controller.Stop(travelBack: true);
+		Controller.Stop();
 		Svc.Chat.Print("[ATM] " + Loc.T(L.Run.ChatStopped));
 	}
 
@@ -385,8 +379,6 @@ public sealed class Plugin : IDalamudPlugin, IDisposable
 	private void OnFrameworkUpdate(IFramework framework)
 	{
 		Controller.Tick();
-		MapAllowance.Tick(Configuration);
-		GatherGearsetReturn.Tick();
 		LootPrices.Tick();
 		LootCleanup.Tick();
 		VaultSpoiler.Tick();
@@ -394,12 +386,11 @@ public sealed class Plugin : IDalamudPlugin, IDisposable
 
 	private static string CommandHelp()
 	{
-		InlineArray5<string> buffer = default;
+		InlineArray4<string> buffer = default;
 		buffer[0] = Loc.T(L.Plugin.CommandHelp);
-		buffer[1] = Loc.T(L.Gather.CommandHelp);
-		buffer[2] = Loc.T(L.Dungeon.CommandHelp);
-		buffer[3] = Loc.T(L.Plugin.CommandHelpShare);
-		buffer[4] = Loc.T(L.Plugin.CommandGlyphs);
+		buffer[1] = Loc.T(L.Dungeon.CommandHelp);
+		buffer[2] = Loc.T(L.Plugin.CommandHelpShare);
+		buffer[3] = Loc.T(L.Plugin.CommandGlyphs);
 		return string.Join("\n", (ReadOnlySpan<string?>)buffer);
 	}
 

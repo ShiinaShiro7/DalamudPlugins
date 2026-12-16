@@ -7,7 +7,6 @@ using ShiroAutoTreasureMaps.Core.Dungeon;
 using ShiroAutoTreasureMaps.Core.Game.Ops;
 using ShiroAutoTreasureMaps.Core.Game.Player;
 using ShiroAutoTreasureMaps.Core.Game.Watchers;
-using ShiroAutoTreasureMaps.Core.Gather;
 using ShiroAutoTreasureMaps.Core.Ipc;
 using ShiroAutoTreasureMaps.Core.Localization;
 using ShiroAutoTreasureMaps.Core.Stats;
@@ -257,7 +256,7 @@ internal sealed class AutoWorkRun(TreasureSession session, TreasureProgress prog
 
 	private async Task FightWorkField()
 	{
-		if (MapGatherTable.IsGathererClassJob(GearsetSwitcher.CurrentClassJobId()))
+		if (GearsetSwitcher.OnGathererClass())
 		{
 			Diag("work-spot: on a gatherer class; skipping the fight.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoWorkRun.cs");
 			return;
@@ -436,7 +435,7 @@ internal sealed class AutoWorkRun(TreasureSession session, TreasureProgress prog
 				DungeonProfile? targetProfile = (inDungeon ? DungeonRegistry.Find(territory)?.Profile : null);
 				if (targetProfile != null)
 				{
-					ManageDungeonTarget(targetProfile, Plugin.Instance.Configuration.DungeonMandragorasInOrder, "work-spot");
+					ManageDungeonTarget(targetProfile, "work-spot");
 				}
 				else if (!inDungeon)
 				{

@@ -67,7 +67,7 @@ internal sealed class SaddlebagMapTask : MapSupplyTask
 			return MapSupplyAnswer.Empty(L.Maps.SaddlebagReasonNone);
 		}
 		TreasureTier tier = pick.Tier;
-		if (!GatherOps.HasFreeBagSlot())
+		if (!InventoryOps.HasFreeBagSlot())
 		{
 			Diag("Supply: " + tier.Name + " is in the saddlebag, but the bags are full.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Supply\\SaddlebagMapTask.cs");
 			return MapSupplyAnswer.Empty(L.Maps.SaddlebagReasonBagsFull);

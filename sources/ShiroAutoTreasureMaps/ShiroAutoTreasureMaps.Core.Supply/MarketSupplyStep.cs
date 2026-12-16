@@ -20,7 +20,7 @@ internal sealed class MarketSupplyStep : IMapSupplyStep
 		get
 		{
 			Configuration configuration = Plugin.Instance.Configuration;
-			if (configuration == null || configuration.MarketCrossWorld || configuration.MarketBuyAhead || configuration.MarketSaddlebagStore)
+			if (configuration == null || configuration.MarketBuyAhead || configuration.MarketSaddlebagStore)
 			{
 				return 600000;
 			}

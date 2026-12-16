@@ -5,7 +5,6 @@ using System.Threading;
 using ShiroAutoTreasureMaps.Core.Dungeon;
 using ShiroAutoTreasureMaps.Core.Game.Watchers;
 using ShiroAutoTreasureMaps.Core.Stats;
-using ShiroAutoTreasureMaps.Core.Travel;
 using ShiroAutoTreasureMaps.Core.Treasure;
 using ECommons.DalamudServices;
 
@@ -38,8 +37,6 @@ public sealed class TreasureSession
 	internal MapInProgress? ActiveMap;
 
 	internal DungeonInProgress? ActiveDungeon;
-
-	internal uint StartWorldId { get; }
 
 	internal PortalLead? PendingPortal { get; set; }
 
@@ -89,8 +86,6 @@ public sealed class TreasureSession
 
 	public int GilSpentOnMaps { get; private set; }
 
-	public int MapsGathered { get; private set; }
-
 	public int FailedInARow { get; private set; }
 
 	public bool EndedWithFault { get; private set; }
@@ -125,11 +120,7 @@ public sealed class TreasureSession
 
 	internal bool MarketStopped { get; private set; }
 
-	internal bool DailyGatherTried { get; private set; }
-
 	internal bool SaddlebagGaveUp { get; private set; }
-
-	internal bool MysteriousMapGaveUp { get; private set; }
 
 	internal bool SpareChecked { get; private set; }
 
@@ -137,7 +128,7 @@ public sealed class TreasureSession
 	{
 		get
 		{
-			if (MapsRun == 0 && MapsBought == 0 && MapsGathered == 0)
+			if (MapsRun == 0 && MapsBought == 0)
 			{
 				return DungeonsRun == 0;
 			}
@@ -154,7 +145,6 @@ public sealed class TreasureSession
 	public TreasureSession()
 	{
 		JobAbbreviation = CurrentJobAbbreviation();
-		StartWorldId = Worlds.Current;
 	}
 
 	internal void MarkOwnDungeon()
@@ -291,24 +281,9 @@ public sealed class TreasureSession
 		CompletedByStopCondition = RunEnds.MetStopCondition(end);
 	}
 
-	internal void NoteMapGathered()
-	{
-		MapsGathered++;
-	}
-
-	internal void NoteDailyGatherTried()
-	{
-		DailyGatherTried = true;
-	}
-
 	internal void NoteSaddlebagGaveUp()
 	{
 		SaddlebagGaveUp = true;
-	}
-
-	internal void NoteMysteriousMapGaveUp()
-	{
-		MysteriousMapGaveUp = true;
 	}
 
 	internal void NoteSpareChecked()

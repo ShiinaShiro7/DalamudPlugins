@@ -57,7 +57,6 @@ internal static class DungeonSettings
 	{
 		DrawPortal(configuration);
 		DrawGates(configuration);
-		DrawBonusEnemies(configuration);
 		DrawLure(configuration);
 		DrawSpoiler(configuration);
 		DrawFever(configuration);
@@ -134,21 +133,6 @@ internal static class DungeonSettings
 			}
 			configuration.SaveDebounced();
 		}
-	}
-
-	private static void DrawBonusEnemies(Configuration configuration)
-	{
-		if (Gw.BeginSection(Loc.T(L.Dungeon.GroupBonus)))
-		{
-			bool value = configuration.DungeonMandragorasInOrder;
-			if (SettingsControls.ToggleRow(Loc.T(L.Dungeon.MandragorasInOrder), Loc.T(L.Dungeon.MandragorasInOrderHelp), "##atm_dungeon_mandragoras", ref value))
-			{
-				configuration.DungeonMandragorasInOrder = value;
-				configuration.SaveDebounced();
-			}
-			SettingsControls.Note(Loc.T(L.Dungeon.MandragorasSoloNote), Styling.AccentAmber);
-		}
-		Gw.EndSection();
 	}
 
 	private static void DrawLure(Configuration configuration)
