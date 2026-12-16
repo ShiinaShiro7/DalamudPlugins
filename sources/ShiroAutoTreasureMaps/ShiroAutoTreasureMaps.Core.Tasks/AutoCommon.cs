@@ -2619,6 +2619,7 @@ public abstract class AutoCommon : AutoTask
 			await HumanDelay(HumanAction.Engage, "dungeon-fight", EngageAtOnce);
 		}
 		EnsureCombatPreset();
+		bool modernCombatPreset = BossModIPC.Instance.UsesModernMovementOnlyPreset();
 		ReleaseCombatMovement("dungeon-fight");
 		long deadline = Environment.TickCount64 + 600000;
 		long quietSince = 0L;
@@ -2661,6 +2662,11 @@ public abstract class AutoCommon : AutoTask
 				{
 					ECommons.DalamudServices.Svc.Targets.Target = null;
 				}
+				if (FocusTankThreat(context, "dungeon-fight", modernCombatPreset))
+				{
+					await NextFrame(15);
+					continue;
+				}
 				if (FocusPriorityEnemy(context, "dungeon-fight", enemy))
 				{
 					await NextFrame(15);
@@ -2684,6 +2690,99 @@ public abstract class AutoCommon : AutoTask
 			BossModIPC.Instance.ClearActive();
 			HoldCombatMovement("dungeon-fight");
 		}
+	}
+
+	private bool FocusTankThreat(DungeonContext context, string scope, bool modernCombatPreset)
+	{
+		if (!modernCombatPreset)
+		{
+			return false;
+		}
+		IPlayerCharacter localPlayer = ECommons.DalamudServices.Svc.Objects.LocalPlayer;
+		if (localPlayer == null || localPlayer.IsDead || !IsTankClassJob(localPlayer.ClassJob.RowId))
+		{
+			return false;
+		}
+		IBattleNpc threat = null;
+		IPlayerCharacter threatened = null;
+		float closest = float.MaxValue;
+		int bestRank = int.MaxValue;
+		IObjectTable objects = ECommons.DalamudServices.Svc.Objects;
+		ulong currentTargetId = ECommons.DalamudServices.Svc.Targets.Target?.GameObjectId ?? 0;
+		for (int i = 0; i < objects.Length; i++)
+		{
+			IGameObject gameObject = objects[i];
+			if (!(gameObject is IBattleNpc { BattleNpcKind: BattleNpcSubKind.Combatant } battleNpc) || !gameObject.IsTargetable || gameObject.IsDead || battleNpc.CurrentHp == 0 || !battleNpc.IsHostile() || battleNpc.TargetObjectId == localPlayer.GameObjectId)
+			{
+				continue;
+			}
+			float distanceSquared = Vector3.DistanceSquared(localPlayer.Position, battleNpc.Position);
+			if (distanceSquared > 2025f)
+			{
+				continue;
+			}
+			bool mandragora = context.Profile.MandragoraOrder(battleNpc.NameId) >= 0;
+			bool targetless = battleNpc.TargetObjectId == 0;
+			IPlayerCharacter victim = null;
+			if (targetless)
+			{
+				if (mandragora || (battleNpc.StatusFlags & StatusFlags.InCombat) == 0)
+				{
+					continue;
+				}
+			}
+			else
+			{
+				if (!(ECommons.DalamudServices.Svc.Objects.SearchById(battleNpc.TargetObjectId) is IPlayerCharacter victimObject) || victimObject.IsDead || victimObject.GameObjectId == localPlayer.GameObjectId || IsTankClassJob(victimObject.ClassJob.RowId))
+				{
+					continue;
+				}
+				victim = victimObject;
+			}
+			int rank = (targetless ? 1 : 0) + (mandragora ? 2 : 0);
+			float priorityDistance = distanceSquared - ((battleNpc.GameObjectId == currentTargetId) ? 9f : 0f);
+			if (rank < bestRank || (rank == bestRank && priorityDistance < closest))
+			{
+				bestRank = rank;
+				closest = priorityDistance;
+				threat = battleNpc;
+				threatened = victim;
+			}
+		}
+		if (threat == null)
+		{
+			return false;
+		}
+		TryTankProvoke(threat, threatened, scope);
+		if (ECommons.DalamudServices.Svc.Targets.Target?.GameObjectId != threat.GameObjectId)
+		{
+			string threatState = ((threatened != null) ? $"is attacking {threatened.Name}" : "does not have a target yet");
+			Diag($"{scope}: {threat.Name} ({threat.GameObjectId:X}) {threatState}; the tank target moves to it.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
+			ECommons.DalamudServices.Svc.Targets.Target = threat;
+		}
+		return true;
+	}
+
+	private unsafe static void TryTankProvoke(IBattleNpc threat, IPlayerCharacter? threatened, string scope)
+	{
+		if (threatened == null)
+		{
+			return;
+		}
+		ActionManager* actionManager = ActionManager.Instance();
+		if (actionManager == null || actionManager->GetActionStatus(ActionType.Action, 7533u, threat.GameObjectId, checkRecastActive: true, checkCastingActive: true, null) != 0)
+		{
+			return;
+		}
+		if (actionManager->UseAction(ActionType.Action, 7533u, threat.GameObjectId, 0u, ActionManager.UseActionMode.None, 0u, null))
+		{
+			RunLog.Info($"{scope}: {threat.Name} ({threat.GameObjectId:X}) is attacking {threatened.Name}; used Provoke.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
+		}
+	}
+
+	private static bool IsTankClassJob(uint classJobId)
+	{
+		return classJobId == 1 || classJobId == 3 || classJobId == 19 || classJobId == 21 || classJobId == 32 || classJobId == 37;
 	}
 
 	private bool FocusPriorityEnemy(DungeonContext context, string scope, IBattleNpc? enemy)

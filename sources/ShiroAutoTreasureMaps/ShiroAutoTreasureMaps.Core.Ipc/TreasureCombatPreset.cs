@@ -11,11 +11,13 @@ internal static class TreasureCombatPreset
 
 	public const string Name = "Auto Treasure Maps";
 
-	public const int Revision = 3;
+	public const int Revision = 4;
 
 	public const string AutoTargetModule = "BossMod.Autorotation.MiscAI.AutoTarget";
 
 	private const string NormalMovementModule = "BossMod.Autorotation.MiscAI.NormalMovement";
+
+	private const string CloseToTargetModule = "BossMod.Autorotation.MiscAI.StayCloseToTarget";
 
 	private const string LeylinesModule = "BossMod.Autorotation.MiscAI.StayWithinLeylines";
 
@@ -141,6 +143,7 @@ internal static class TreasureCombatPreset
 			utf8JsonWriter.WriteString("Name", "Auto Treasure Maps");
 			utf8JsonWriter.WriteStartObject("Modules");
 			WriteModule(utf8JsonWriter, "BossMod.Autorotation.MiscAI.AutoTarget", autoTargetTracks);
+			WriteModule(utf8JsonWriter, "BossMod.Autorotation.MiscAI.StayCloseToTarget", default);
 			WriteModule(utf8JsonWriter, "BossMod.Autorotation.MiscAI.NormalMovement", movementTracks);
 			WriteModule(utf8JsonWriter, "BossMod.Autorotation.MiscAI.StayWithinLeylines", includeLegacyRotations ? leylinesTracks : modernLeylinesTracks);
 			WriteModule(utf8JsonWriter, "BossMod.Autorotation.MiscAI.GoToPositional", default);
