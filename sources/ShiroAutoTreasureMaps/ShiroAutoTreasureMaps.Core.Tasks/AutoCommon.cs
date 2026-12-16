@@ -175,7 +175,7 @@ public abstract class AutoCommon : AutoTask
 
 		public IBattleNpc? NearestEnemy(out int count)
 		{
-			return DungeonField.NearestEnemy(Profile, Config.DungeonMandragorasInOrder, out count);
+			return DungeonField.NearestEnemy(Profile, out count);
 		}
 
 		public bool PromptOpen()
@@ -502,23 +502,9 @@ public abstract class AutoCommon : AutoTask
 
 	private bool lureUnattended;
 
-	private bool priorityTargeting;
-
-	private bool autoTargetPaused;
-
 	private const int FightTickFrames = 15;
 
 	private const int AggroClearMs = 45000;
-
-	private const string PresetMovementModule = "BossMod.Autorotation.MiscAI.NormalMovement";
-
-	private const string PresetMovementTrack = "Destination";
-
-	private const string PresetMovementParked = "None";
-
-	private bool combatPresetEnsured;
-
-	private bool combatPresetRefusalLogged;
 
 	private const int GatherReplyWaitMs = 5000;
 
@@ -2410,20 +2396,20 @@ public abstract class AutoCommon : AutoTask
 		}
 		EnterStep(TreasurePhase.Fighting);
 		Status = "Bonus round: the combat plugin picks up the sacks";
-		EnsureCombatPreset();
+		CombatAutomation.Enter("dungeon-sacks");
 		ReleaseCombatMovement("dungeon-sacks");
 		long deadline = Environment.TickCount64 + 120000;
 		try
 		{
 			while (!CancelToken.IsCancellationRequested && Environment.TickCount64 < deadline && context.InDungeon && !context.Zoning && !IsKnockedOut() && BonusRoundOn(dungeon))
 			{
-				await KeepPresetFighting("dungeon-sacks");
+				await KeepCombatAutomation("dungeon-sacks");
 				await NextFrame(10);
 			}
 		}
 		finally
 		{
-			BossModIPC.Instance.ClearActive();
+			CombatAutomation.Exit("dungeon-sacks");
 			HoldCombatMovement("dungeon-sacks");
 		}
 		Diag("dungeon-sacks: the bonus round is over; " + DescribeField(context) + ".", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
@@ -2435,7 +2421,7 @@ public abstract class AutoCommon : AutoTask
 		EnterStep(TreasurePhase.Fighting);
 		Status = Loc.T(L.Dungeon.StatusFeverPause);
 		ReleaseCombatMovement("dungeon-fever-pause");
-		BossModIPC.Instance.ClearActive();
+		CombatAutomation.Exit("dungeon-fever-pause");
 		long deadline = Environment.TickCount64 + 1800000;
 		try
 		{
@@ -2618,8 +2604,7 @@ public abstract class AutoCommon : AutoTask
 		{
 			await HumanDelay(HumanAction.Engage, "dungeon-fight", EngageAtOnce);
 		}
-		EnsureCombatPreset();
-		bool modernCombatPreset = BossModIPC.Instance.UsesModernMovementOnlyPreset();
+		CombatAutomation.Enter("dungeon-fight");
 		ReleaseCombatMovement("dungeon-fight");
 		long deadline = Environment.TickCount64 + 600000;
 		long quietSince = 0L;
@@ -2636,7 +2621,7 @@ public abstract class AutoCommon : AutoTask
 					Diag("dungeon-fight: a bonus round began; leaving the fight for its sacks.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
 					return;
 				}
-				IBattleNpc enemy = context.NearestEnemy(out var enemies);
+				context.NearestEnemy(out var enemies);
 				bool inCombat = ECommons.DalamudServices.Svc.Condition[ConditionFlag.InCombat];
 				ShowFight(context.Dungeon.Round, enemies);
 				if (enemies == 0 && !inCombat)
@@ -2656,27 +2641,8 @@ public abstract class AutoCommon : AutoTask
 				{
 					quietSince = 0L;
 				}
-				await KeepPresetFighting("dungeon-fight");
-				IGameObject target = ECommons.DalamudServices.Svc.Targets.Target;
-				if (target != null && target.IsDead)
-				{
-					ECommons.DalamudServices.Svc.Targets.Target = null;
-				}
-				if (FocusTankThreat(context, "dungeon-fight", modernCombatPreset))
-				{
-					await NextFrame(15);
-					continue;
-				}
-				if (FocusPriorityEnemy(context, "dungeon-fight", enemy))
-				{
-					await NextFrame(15);
-					continue;
-				}
-				if (!inCombat && ECommons.DalamudServices.Svc.Targets.Target == null && enemy != null)
-				{
-					Diag($"{"dungeon-fight"}: targeting {enemy.Name} ({enemy.GameObjectId:X}), {enemies} enemy(ies) near.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
-					ECommons.DalamudServices.Svc.Targets.Target = enemy;
-				}
+				await KeepCombatAutomation("dungeon-fight");
+				ManageDungeonTarget(context.Profile, context.Config.DungeonMandragorasInOrder, "dungeon-fight");
 				await NextFrame(15);
 			}
 			if (!CancelToken.IsCancellationRequested)
@@ -2686,81 +2652,313 @@ public abstract class AutoCommon : AutoTask
 		}
 		finally
 		{
-			ReleasePriorityTargeting("dungeon-fight");
-			BossModIPC.Instance.ClearActive();
+			CombatAutomation.Exit("dungeon-fight");
 			HoldCombatMovement("dungeon-fight");
 		}
 	}
 
-	private bool FocusTankThreat(DungeonContext context, string scope, bool modernCombatPreset)
+	private static long dungeonFallbackOnlySince;
+
+	private protected bool ManageDungeonTarget(DungeonProfile profile, bool mandragorasInOrder, string scope)
 	{
-		if (!modernCombatPreset)
-		{
-			return false;
-		}
 		IPlayerCharacter localPlayer = ECommons.DalamudServices.Svc.Objects.LocalPlayer;
-		if (localPlayer == null || localPlayer.IsDead || !IsTankClassJob(localPlayer.ClassJob.RowId))
+		if (localPlayer == null || localPlayer.IsDead)
 		{
 			return false;
 		}
-		IBattleNpc threat = null;
-		IPlayerCharacter threatened = null;
-		float closest = float.MaxValue;
-		int bestRank = int.MaxValue;
+		Vector3 playerPosition = localPlayer.Position;
+		IBattleNpc current = ECommons.DalamudServices.Svc.Targets.Target as IBattleNpc;
+		bool currentValid = current != null && ValidDungeonTarget(profile, current, playerPosition);
+		if (ECommons.DalamudServices.Svc.Targets.Target != null && !currentValid)
+		{
+			ECommons.DalamudServices.Svc.Targets.Target = null;
+		}
+		bool tank = IsTankClassJob(localPlayer.ClassJob.RowId);
+		IBattleNpc looseThreat = null;
+		IBattleNpc fleeingBonus = null;
+		IBattleNpc normalEnemy = null;
+		IBattleNpc combatBonus = null;
+		IBattleNpc mandragora = null;
+		float looseThreatDistance = float.MaxValue;
+		float fleeingDistance = float.MaxValue;
+		float normalDistance = float.MaxValue;
+		float combatBonusDistance = float.MaxValue;
+		float mandragoraDistance = float.MaxValue;
+		int mandragoraRank = int.MaxValue;
+		int mandragoraOrder = int.MaxValue;
 		IObjectTable objects = ECommons.DalamudServices.Svc.Objects;
-		ulong currentTargetId = ECommons.DalamudServices.Svc.Targets.Target?.GameObjectId ?? 0;
 		for (int i = 0; i < objects.Length; i++)
 		{
-			IGameObject gameObject = objects[i];
-			if (!(gameObject is IBattleNpc { BattleNpcKind: BattleNpcSubKind.Combatant } battleNpc) || !gameObject.IsTargetable || gameObject.IsDead || battleNpc.CurrentHp == 0 || !battleNpc.IsHostile() || battleNpc.TargetObjectId == localPlayer.GameObjectId)
+			if (!(objects[i] is IBattleNpc battleNpc) || !ValidDungeonTarget(profile, battleNpc, playerPosition))
+			{
+				continue;
+			}
+			float distanceSquared = Vector3.DistanceSquared(playerPosition, battleNpc.Position);
+			DungeonEnemyKind kind = DungeonEnemyTypes.Of(profile, battleNpc);
+			if (tank && kind != DungeonEnemyKind.FleeingBonus && IsThreatLoose(battleNpc, localPlayer) && distanceSquared < looseThreatDistance)
+			{
+				looseThreatDistance = distanceSquared;
+				looseThreat = battleNpc;
+			}
+			switch (kind)
+			{
+			case DungeonEnemyKind.FleeingBonus:
+				if (distanceSquared < fleeingDistance)
+				{
+					fleeingDistance = distanceSquared;
+					fleeingBonus = battleNpc;
+				}
+				break;
+			case DungeonEnemyKind.Normal:
+				if (distanceSquared < normalDistance)
+				{
+					normalDistance = distanceSquared;
+					normalEnemy = battleNpc;
+				}
+				break;
+			case DungeonEnemyKind.CombatBonus:
+				if (distanceSquared < combatBonusDistance)
+				{
+					combatBonusDistance = distanceSquared;
+					combatBonus = battleNpc;
+				}
+				break;
+			case DungeonEnemyKind.Mandragora:
+			{
+				int order = DungeonEnemyTypes.MandragoraOrder(profile, battleNpc);
+				int rank = (mandragorasInOrder ? order : 0);
+				if (rank < mandragoraRank || (rank == mandragoraRank && distanceSquared < mandragoraDistance))
+				{
+					mandragoraRank = rank;
+					mandragoraOrder = order;
+					mandragoraDistance = distanceSquared;
+					mandragora = battleNpc;
+				}
+				break;
+			}
+			}
+		}
+		IBattleNpc fallback = null;
+		DungeonEnemyKind fallbackKind = DungeonEnemyKind.Normal;
+		if (mandragorasInOrder)
+		{
+			fallback = mandragora ?? combatBonus;
+			fallbackKind = ((mandragora != null) ? DungeonEnemyKind.Mandragora : DungeonEnemyKind.CombatBonus);
+		}
+		else if (combatBonus != null && (mandragora == null || combatBonusDistance < mandragoraDistance))
+		{
+			fallback = combatBonus;
+			fallbackKind = DungeonEnemyKind.CombatBonus;
+		}
+		else
+		{
+			fallback = mandragora ?? combatBonus;
+			fallbackKind = ((mandragora != null) ? DungeonEnemyKind.Mandragora : DungeonEnemyKind.CombatBonus);
+		}
+		IBattleNpc desired = looseThreat ?? fleeingBonus ?? normalEnemy ?? fallback;
+		bool fallbackOnly = looseThreat == null && fleeingBonus == null && normalEnemy == null && fallback != null;
+		if (!fallbackOnly)
+		{
+			dungeonFallbackOnlySince = 0L;
+		}
+		if (desired == null)
+		{
+			return false;
+		}
+		if (fallbackOnly && !ECommons.DalamudServices.Svc.Condition[ConditionFlag.InCombat])
+		{
+			long tickCount = Environment.TickCount64;
+			if (dungeonFallbackOnlySince == 0L)
+			{
+				dungeonFallbackOnlySince = tickCount;
+			}
+			if (tickCount - dungeonFallbackOnlySince < 1500)
+			{
+				if (currentValid && DungeonEnemyTypes.Of(profile, current) != DungeonEnemyKind.FleeingBonus)
+				{
+					ECommons.DalamudServices.Svc.Targets.Target = null;
+				}
+				return true;
+			}
+		}
+		DungeonEnemyKind desiredKind = ((looseThreat != null) ? DungeonEnemyTypes.Of(profile, looseThreat) : ((fleeingBonus != null) ? DungeonEnemyKind.FleeingBonus : ((normalEnemy != null) ? DungeonEnemyKind.Normal : fallbackKind)));
+		DungeonEnemyKind? currentKind = (currentValid ? new DungeonEnemyKind?(DungeonEnemyTypes.Of(profile, current)) : null);
+		if (looseThreat == null && currentValid && currentKind == desiredKind)
+		{
+			bool keepCurrent = desiredKind != DungeonEnemyKind.Mandragora;
+			if (desiredKind == DungeonEnemyKind.Mandragora)
+			{
+				keepCurrent = !mandragorasInOrder || DungeonEnemyTypes.MandragoraOrder(profile, current) == mandragoraOrder;
+			}
+			if (keepCurrent)
+			{
+				desired = current;
+			}
+		}
+		if (looseThreat != null)
+		{
+			IPlayerCharacter threatened = null;
+			if (looseThreat.TargetObjectId != 0)
+			{
+				threatened = ECommons.DalamudServices.Svc.Objects.SearchById(looseThreat.TargetObjectId) as IPlayerCharacter;
+			}
+			TryTankProvoke(looseThreat, threatened, scope);
+		}
+		if (ECommons.DalamudServices.Svc.Targets.Target?.GameObjectId != desired.GameObjectId)
+		{
+			Diag($"{scope}: targeting {desired.Name} ({desired.GameObjectId:X}, base id {desired.BaseId:X}, {desiredKind}).", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
+			ECommons.DalamudServices.Svc.Targets.Target = desired;
+		}
+		return true;
+	}
+
+	private static bool ValidDungeonTarget(DungeonProfile profile, IBattleNpc npc, Vector3 playerPosition)
+	{
+		if (!DungeonField.IsCombatTarget(profile, npc))
+		{
+			return false;
+		}
+		return Vector3.DistanceSquared(playerPosition, npc.Position) <= 2025f;
+	}
+
+	private protected bool ManageGuardTarget(Vector3 around, float withinMeters, bool ownOnly, string scope)
+	{
+		IPlayerCharacter localPlayer = ECommons.DalamudServices.Svc.Objects.LocalPlayer;
+		if (localPlayer == null || localPlayer.IsDead)
+		{
+			return false;
+		}
+		IBattleNpc current = ECommons.DalamudServices.Svc.Targets.Target as IBattleNpc;
+		bool currentValid = current != null && ValidGuardTarget(current, around, withinMeters, ownOnly);
+		if (ECommons.DalamudServices.Svc.Targets.Target != null && !currentValid)
+		{
+			ECommons.DalamudServices.Svc.Targets.Target = null;
+		}
+		bool tank = IsTankClassJob(localPlayer.ClassJob.RowId);
+		IBattleNpc looseThreat = null;
+		IBattleNpc nearest = null;
+		float looseThreatDistance = float.MaxValue;
+		float nearestDistance = float.MaxValue;
+		IObjectTable objects = ECommons.DalamudServices.Svc.Objects;
+		for (int i = 0; i < objects.Length; i++)
+		{
+			if (!(objects[i] is IBattleNpc battleNpc) || !ValidGuardTarget(battleNpc, around, withinMeters, ownOnly))
 			{
 				continue;
 			}
 			float distanceSquared = Vector3.DistanceSquared(localPlayer.Position, battleNpc.Position);
-			if (distanceSquared > 2025f)
+			if (tank && IsThreatLoose(battleNpc, localPlayer) && distanceSquared < looseThreatDistance)
 			{
-				continue;
+				looseThreatDistance = distanceSquared;
+				looseThreat = battleNpc;
 			}
-			bool mandragora = context.Profile.MandragoraOrder(battleNpc.NameId) >= 0;
-			bool targetless = battleNpc.TargetObjectId == 0;
-			IPlayerCharacter victim = null;
-			if (targetless)
+			if (distanceSquared < nearestDistance)
 			{
-				if (mandragora || (battleNpc.StatusFlags & StatusFlags.InCombat) == 0)
-				{
-					continue;
-				}
-			}
-			else
-			{
-				if (!(ECommons.DalamudServices.Svc.Objects.SearchById(battleNpc.TargetObjectId) is IPlayerCharacter victimObject) || victimObject.IsDead || victimObject.GameObjectId == localPlayer.GameObjectId || IsTankClassJob(victimObject.ClassJob.RowId))
-				{
-					continue;
-				}
-				victim = victimObject;
-			}
-			int rank = (targetless ? 1 : 0) + (mandragora ? 2 : 0);
-			float priorityDistance = distanceSquared - ((battleNpc.GameObjectId == currentTargetId) ? 9f : 0f);
-			if (rank < bestRank || (rank == bestRank && priorityDistance < closest))
-			{
-				bestRank = rank;
-				closest = priorityDistance;
-				threat = battleNpc;
-				threatened = victim;
+				nearestDistance = distanceSquared;
+				nearest = battleNpc;
 			}
 		}
-		if (threat == null)
+		IBattleNpc desired = looseThreat ?? nearest;
+		if (desired == null)
 		{
 			return false;
 		}
-		TryTankProvoke(threat, threatened, scope);
-		if (ECommons.DalamudServices.Svc.Targets.Target?.GameObjectId != threat.GameObjectId)
+		if (looseThreat == null && currentValid)
 		{
-			string threatState = ((threatened != null) ? $"is attacking {threatened.Name}" : "does not have a target yet");
-			Diag($"{scope}: {threat.Name} ({threat.GameObjectId:X}) {threatState}; the tank target moves to it.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
-			ECommons.DalamudServices.Svc.Targets.Target = threat;
+			desired = current;
+		}
+		if (looseThreat != null)
+		{
+			IPlayerCharacter threatened = null;
+			if (looseThreat.TargetObjectId != 0)
+			{
+				threatened = ECommons.DalamudServices.Svc.Objects.SearchById(looseThreat.TargetObjectId) as IPlayerCharacter;
+			}
+			TryTankProvoke(looseThreat, threatened, scope);
+		}
+		if (ECommons.DalamudServices.Svc.Targets.Target?.GameObjectId != desired.GameObjectId)
+		{
+			Diag($"{scope}: targeting guard {desired.Name} ({desired.GameObjectId:X}).", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Guards.cs");
+			ECommons.DalamudServices.Svc.Targets.Target = desired;
 		}
 		return true;
+	}
+
+	private static bool ValidGuardTarget(IBattleNpc npc, Vector3 around, float withinMeters, bool ownOnly)
+	{
+		if (!DungeonField.LiveCombatTarget(npc) || !npc.IsHostile() || Vector3.DistanceSquared(around, npc.Position) > withinMeters * withinMeters)
+		{
+			return false;
+		}
+		if (!ownOnly)
+		{
+			return TreasureGuards.IsHuntGuard(npc);
+		}
+		return TreasureGuards.IsOurs(npc);
+	}
+
+	private bool ManageRetaliationTarget(string scope)
+	{
+		IPlayerCharacter localPlayer = ECommons.DalamudServices.Svc.Objects.LocalPlayer;
+		if (localPlayer == null || localPlayer.IsDead)
+		{
+			return false;
+		}
+		IBattleNpc current = ECommons.DalamudServices.Svc.Targets.Target as IBattleNpc;
+		bool currentValid = current != null && ValidRetaliationTarget(current, localPlayer);
+		if (ECommons.DalamudServices.Svc.Targets.Target != null && !currentValid)
+		{
+			ECommons.DalamudServices.Svc.Targets.Target = null;
+		}
+		IBattleNpc nearest = null;
+		float nearestDistance = float.MaxValue;
+		IObjectTable objects = ECommons.DalamudServices.Svc.Objects;
+		for (int i = 0; i < objects.Length; i++)
+		{
+			if (!(objects[i] is IBattleNpc battleNpc) || !ValidRetaliationTarget(battleNpc, localPlayer))
+			{
+				continue;
+			}
+			float distanceSquared = Vector3.DistanceSquared(localPlayer.Position, battleNpc.Position);
+			if (distanceSquared < nearestDistance)
+			{
+				nearestDistance = distanceSquared;
+				nearest = battleNpc;
+			}
+		}
+		if (nearest == null)
+		{
+			return false;
+		}
+		IBattleNpc desired = (currentValid ? current : nearest);
+		if (ECommons.DalamudServices.Svc.Targets.Target?.GameObjectId != desired.GameObjectId)
+		{
+			Diag($"{scope}: {desired.Name} ({desired.GameObjectId:X}) is already attacking; fighting back without pulling anything nearby.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Fight.cs");
+			ECommons.DalamudServices.Svc.Targets.Target = desired;
+		}
+		return true;
+	}
+
+	private static bool ValidRetaliationTarget(IBattleNpc npc, IPlayerCharacter player)
+	{
+		if (!DungeonField.LiveCombatTarget(npc) || !npc.IsHostile() || Vector3.DistanceSquared(player.Position, npc.Position) > 2025f)
+		{
+			return false;
+		}
+		if (npc.TargetObjectId == player.GameObjectId)
+		{
+			return true;
+		}
+		return EnmityList.Contains(npc.EntityId);
+	}
+
+	private static bool IsThreatLoose(IBattleNpc npc, IPlayerCharacter player)
+	{
+		if (npc.TargetObjectId == 0)
+		{
+			return false;
+		}
+		return npc.TargetObjectId != player.GameObjectId;
 	}
 
 	private unsafe static void TryTankProvoke(IBattleNpc threat, IPlayerCharacter? threatened, string scope)
@@ -2783,83 +2981,6 @@ public abstract class AutoCommon : AutoTask
 	private static bool IsTankClassJob(uint classJobId)
 	{
 		return classJobId == 1 || classJobId == 3 || classJobId == 19 || classJobId == 21 || classJobId == 32 || classJobId == 37;
-	}
-
-	private bool FocusPriorityEnemy(DungeonContext context, string scope, IBattleNpc? enemy)
-	{
-		Configuration config = context.Config;
-		IBattleNpc battleNpc = DungeonField.PriorityEnemy(context.Profile, config.PreferBonusFor(context.Profile.Key), config.DungeonMandragorasInOrder);
-		IBattleNpc battleNpc2 = (config.DungeonMandragorasInOrder ? null : DungeonField.NearestNonMandragora(context.Profile));
-		bool flag = !config.DungeonMandragorasInOrder && (DungeonField.UnpulledMandragora(context.Profile) || (battleNpc2 != null && DungeonField.AnyMandragora(context.Profile)));
-		SetPriorityTargeting(scope, (battleNpc != null) | flag, flag);
-		if (battleNpc != null)
-		{
-			if (ECommons.DalamudServices.Svc.Targets.Target?.GameObjectId != battleNpc.GameObjectId)
-			{
-				Diag($"{scope}: targeting {battleNpc.Name} ({battleNpc.GameObjectId:X}, name id {battleNpc.NameId}) first.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
-				ECommons.DalamudServices.Svc.Targets.Target = battleNpc;
-			}
-			return true;
-		}
-		if (!flag)
-		{
-			return false;
-		}
-		IBattleNpc battleNpc3 = battleNpc2 ?? enemy;
-		if (ECommons.DalamudServices.Svc.Targets.Target is IBattleNpc battleNpc4 && (DungeonField.Unpulled(context.Profile, battleNpc4) || (battleNpc2 != null && context.Profile.MandragoraOrder(battleNpc4.NameId) >= 0)))
-		{
-			Diag($"{scope}: {battleNpc4.Name} ({battleNpc4.GameObjectId:X}) is a mandragora the settings leave for last; {((battleNpc3 == null) ? "dropping the target" : $"targeting {battleNpc3.Name} ({battleNpc3.GameObjectId:X}) instead")}.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
-			ECommons.DalamudServices.Svc.Targets.Target = battleNpc3;
-		}
-		else if (battleNpc3 != null && !LiveEnemy(ECommons.DalamudServices.Svc.Targets.Target))
-		{
-			IGameObject target = ECommons.DalamudServices.Svc.Targets.Target;
-			Diag($"{scope}: targeting {battleNpc3.Name} ({battleNpc3.GameObjectId:X}){((target == null) ? string.Empty : $" instead of {target.Name} ({target.GameObjectId:X})")}; the mandragoras are left for last.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
-			ECommons.DalamudServices.Svc.Targets.Target = battleNpc3;
-		}
-		return true;
-	}
-
-	private static bool LiveEnemy(IGameObject? target)
-	{
-		if (target is IBattleNpc a && !target.IsDead)
-		{
-			return a.IsHostile();
-		}
-		return false;
-	}
-
-	private void SetPriorityTargeting(string scope, bool manual, bool autoTargetPaused)
-	{
-		if (manual != priorityTargeting)
-		{
-			priorityTargeting = manual;
-			string[] targetingModules = TreasureCombatPreset.TargetingModules;
-			bool modernMovementOnly = BossModIPC.Instance.UsesModernMovementOnlyPreset();
-			int num = 0;
-			if (!modernMovementOnly)
-			{
-				for (int i = 0; i < targetingModules.Length; i++)
-				{
-					if (manual ? BossModIPC.Instance.AddTransientStrategy("Auto Treasure Maps", targetingModules[i], "Targeting", "Manual") : BossModIPC.Instance.ClearTransientStrategy("Auto Treasure Maps", targetingModules[i], "Targeting"))
-					{
-						num++;
-					}
-				}
-			}
-			Diag(manual ? (modernMovementOnly ? $"{scope}: the modern combat provider follows the chosen game target for now." : $"{scope}: the rotations attack only the chosen target for now ({num} of {targetingModules.Length} took it).") : (scope + ": no enemy is wanted first any more; the rotations pick their targets again."), "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
-		}
-		if (autoTargetPaused != this.autoTargetPaused)
-		{
-			this.autoTargetPaused = autoTargetPaused;
-			bool value = (autoTargetPaused ? BossModIPC.Instance.AddTransientStrategy("Auto Treasure Maps", "BossMod.Autorotation.MiscAI.AutoTarget", "General", "Passive") : BossModIPC.Instance.ClearTransientStrategy("Auto Treasure Maps", "BossMod.Autorotation.MiscAI.AutoTarget", "General"));
-			Diag(autoTargetPaused ? $"{scope}: a mandragora is in the room; the combat plugin's automatic targeting rests (took it: {value})." : (scope + ": the combat plugin's automatic targeting is back."), "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
-		}
-	}
-
-	private void ReleasePriorityTargeting(string scope)
-	{
-		SetPriorityTargeting(scope, manual: false, autoTargetPaused: false);
 	}
 
 	private bool LureOngoing(DungeonInProgress dungeon)
@@ -3294,7 +3415,8 @@ public abstract class AutoCommon : AutoTask
 			Diag(scope + ": in combat on a gatherer (" + ConditionTag() + "); not fighting", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Fight.cs");
 			return;
 		}
-		EnsureCombatPreset();
+		ManageRetaliationTarget(scope);
+		CombatAutomation.Enter(scope);
 		Status = "Fighting off what is still attacking";
 		Diag(scope + ": still in combat (" + ConditionTag() + "); fighting off whatever is attacking", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Fight.cs");
 		long deadline = Environment.TickCount64 + capMs;
@@ -3307,18 +3429,14 @@ public abstract class AutoCommon : AutoTask
 				{
 					return;
 				}
-				await KeepPresetFighting(scope);
-				IGameObject target = ECommons.DalamudServices.Svc.Targets.Target;
-				if (target != null && (target.IsDead || !EnmityList.Contains(target.EntityId)))
-				{
-					ECommons.DalamudServices.Svc.Targets.Target = null;
-				}
+				await KeepCombatAutomation(scope);
+				ManageRetaliationTarget(scope);
 				await NextFrame(15);
 			}
 		}
 		finally
 		{
-			BossModIPC.Instance.ClearActive();
+			CombatAutomation.Exit(scope);
 			HoldCombatMovement(scope);
 		}
 		if (ECommons.DalamudServices.Svc.Condition[ConditionFlag.InCombat])
@@ -3327,116 +3445,13 @@ public abstract class AutoCommon : AutoTask
 		}
 	}
 
-	private protected async Task KeepPresetFighting(string scope)
+	private protected async Task KeepCombatAutomation(string scope)
 	{
 		if (ECommons.DalamudServices.Svc.Condition[ConditionFlag.Mounted])
 		{
-			BossModIPC.Instance.ClearActive();
 			await SafeDismount(scope + "-aggro-dismount");
 		}
-		AssertCombatPresetActive();
-	}
-
-	private protected void EnsureCombatPreset()
-	{
-		if (combatPresetEnsured)
-		{
-			return;
-		}
-		Configuration configuration = Plugin.Instance.Configuration;
-		int loadedBossModEditions = 0;
-		foreach (IExposedPlugin installedPlugin in ECommons.DalamudServices.Svc.PluginInterface.InstalledPlugins)
-		{
-			if (installedPlugin.IsLoaded && (installedPlugin.InternalName == "BossMod" || installedPlugin.InternalName == "BossModReborn"))
-			{
-				loadedBossModEditions++;
-			}
-		}
-		if (loadedBossModEditions > 1)
-		{
-			Warn("Fight: BossMod and BossModReborn are both loaded; they register the same BossMod IPC names, so the combat preset may be created in either edition. Disable one of them if combat behaves inconsistently.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Fight.cs");
-		}
-		bool flag = BossModIPC.Instance.GetPreset("Auto Treasure Maps") == null;
-		bool flag2 = configuration.BundledCombatPresetRevision < TreasureCombatPreset.Revision;
-		if (!flag && !flag2)
-		{
-			combatPresetEnsured = true;
-			return;
-		}
-		Diag(flag ? "Fight: creating the 'Auto Treasure Maps' combat preset" : $"Fight: the '{"Auto Treasure Maps"}' preset is at revision {configuration.BundledCombatPresetRevision}, the bundled one is {TreasureCombatPreset.Revision}; overwriting it", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Fight.cs");
-		if (!BossModIPC.Instance.CreatePreset(TreasureCombatPreset.GetSerialized(), overwrite: true))
-		{
-			Warn("Fight: the combat plugin refused the 'Auto Treasure Maps' preset; the next fight tries again", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Fight.cs");
-			return;
-		}
-		string? storedPreset = BossModIPC.Instance.GetPreset("Auto Treasure Maps");
-		if (!TreasureCombatPreset.HasModernMovementCore(storedPreset))
-		{
-			Warn("Fight: the combat plugin accepted the 'Auto Treasure Maps' preset but kept neither targeting nor movement; it is incompatible with this plugin's combat automation", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Fight.cs");
-			return;
-		}
-		if (!TreasureCombatPreset.HasLegacyRotationModules(storedPreset))
-		{
-			if (BossModIPC.Instance.CreatePreset(TreasureCombatPreset.GetSerializedModern(), overwrite: true))
-			{
-				Diag("Fight: the combat plugin uses the modern movement-only autorotation architecture; rewrote 'Auto Treasure Maps' without legacy rotation modules", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Fight.cs");
-			}
-			else
-			{
-				Diag("Fight: the combat plugin uses the modern movement-only autorotation architecture; keeping the compatibility form of 'Auto Treasure Maps'", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Fight.cs");
-			}
-		}
-		else
-		{
-			Diag("Fight: the combat plugin kept the legacy rotation modules in 'Auto Treasure Maps'", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Fight.cs");
-		}
-		configuration.BundledCombatPresetRevision = TreasureCombatPreset.Revision;
-		configuration.Save();
-		combatPresetEnsured = true;
-	}
-
-	private protected void AssertCombatPresetActive()
-	{
-		BossModIPC instance = BossModIPC.Instance;
-		if (!(instance.GetActive() == "Auto Treasure Maps"))
-		{
-			if (instance.SetActive("Auto Treasure Maps"))
-			{
-				combatPresetRefusalLogged = false;
-			}
-			else if (!combatPresetRefusalLogged)
-			{
-				combatPresetRefusalLogged = true;
-				Warn("Fight: the combat plugin would not activate the 'Auto Treasure Maps' preset", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Fight.cs");
-			}
-		}
-	}
-
-	private async Task BounceCombatPreset()
-	{
-		BossModIPC.Instance.ClearActive();
-		await NextFrame(2);
-		AssertCombatPresetActive();
-	}
-
-	private static bool ParkCombatPresetMovement()
-	{
-		BossModIPC instance = BossModIPC.Instance;
-		if (instance.CanClearTransientStrategy && instance.AddTransientStrategy("Auto Treasure Maps", "BossMod.Autorotation.MiscAI.NormalMovement", "Destination", "None"))
-		{
-			return true;
-		}
-		instance.ClearActive();
-		return false;
-	}
-
-	private void ResumeCombatPresetMovement()
-	{
-		if (!BossModIPC.Instance.ClearTransientStrategy("Auto Treasure Maps", "BossMod.Autorotation.MiscAI.NormalMovement", "Destination"))
-		{
-			Diag("Fight: could not lift the movement override; re-applying the preset instead", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Fight.cs");
-			BossModIPC.Instance.ClearActive();
-		}
+		CombatAutomation.EnsureActive(scope);
 	}
 
 	private protected async Task<bool> ReturnFromGatherer()
@@ -3965,13 +3980,12 @@ public abstract class AutoCommon : AutoTask
 			await HumanDelay(HumanAction.Engage, "map-fight", EngageAtOnce);
 		}
 		long roundStartedAt = Environment.TickCount64;
-		EnsureCombatPreset();
+		CombatAutomation.Enter("map-fight");
 		ReleaseCombatMovement("map-fight");
 		map.Wave = Math.Max(map.Wave, 1);
 		long waveSeenAt = Math.Max(openedAt, map.WaveSeenAtMs);
 		bool sawGuard = false;
 		long quietSince = 0L;
-		ulong lastPickedGuard = 0uL;
 		try
 		{
 			while (true)
@@ -3999,7 +4013,7 @@ public abstract class AutoCommon : AutoTask
 						return CancelToken.IsCancellationRequested ? FightEnd.Cancelled : FightEnd.Died;
 					}
 					EnterStep(TreasurePhase.Fighting);
-					EnsureCombatPreset();
+					CombatAutomation.Enter("map-fight");
 					ReleaseCombatMovement("map-fight");
 					quietSince = 0L;
 					continue;
@@ -4045,8 +4059,8 @@ public abstract class AutoCommon : AutoTask
 				{
 					break;
 				}
-				await KeepPresetFighting("map-fight");
-				lastPickedGuard = PickGuard(in survey, inCombat, lastPickedGuard, "map-fight");
+				await KeepCombatAutomation("map-fight");
+				ManageGuardTarget(map.CofferPosition, 50f, ownOnly: true, "map-fight");
 				await NextFrame(15);
 			}
 			Warn($"{"map-fight"}: the hunt's time is up with no word from the game; giving up on wave {map.Wave}.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Guards.cs");
@@ -4054,7 +4068,7 @@ public abstract class AutoCommon : AutoTask
 		}
 		finally
 		{
-			BossModIPC.Instance.ClearActive();
+			CombatAutomation.Exit("map-fight");
 			HoldCombatMovement("map-fight");
 		}
 	}
@@ -4074,29 +4088,6 @@ public abstract class AutoCommon : AutoTask
 			return false;
 		}
 		return true;
-	}
-
-	private ulong PickGuard(in GuardSurvey survey, bool inCombat, ulong lastPicked, string scope)
-	{
-		IGameObject target = ECommons.DalamudServices.Svc.Targets.Target;
-		if (target != null && (target.IsDead || (!EnmityList.Contains(target.EntityId) && !TreasureGuards.IsOurs(target))))
-		{
-			ECommons.DalamudServices.Svc.Targets.Target = null;
-		}
-		if (!inCombat && ECommons.DalamudServices.Svc.Targets.Target == null)
-		{
-			IBattleNpc nearest = survey.Nearest;
-			if (nearest != null)
-			{
-				if (nearest.GameObjectId != lastPicked)
-				{
-					Diag($"{scope}: out of combat with a guard of ours alive; targeting {nearest.Name} ({nearest.GameObjectId:X}).", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Guards.cs");
-				}
-				ECommons.DalamudServices.Svc.Targets.Target = nearest;
-				return nearest.GameObjectId;
-			}
-		}
-		return lastPicked;
 	}
 
 	private bool HuntOverdue(long openedAt)
@@ -5350,7 +5341,7 @@ public abstract class AutoCommon : AutoTask
 
 	private protected async Task<bool> RecoverFromKnockout()
 	{
-		BossModIPC.Instance.ClearActive();
+		CombatAutomation.Exit("knockout");
 		NavmeshIPC.Instance.Stop();
 		if (!IsKnockedOut())
 		{

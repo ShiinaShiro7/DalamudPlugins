@@ -370,7 +370,38 @@ internal static class DungeonField
 		return result;
 	}
 
-	public static IBattleNpc? NearestEnemy(DungeonProfile profile, bool mandragoras, out int count)
+	public static bool LiveCombatTarget(IBattleNpc npc)
+	{
+		if (npc.BattleNpcKind == Dalamud.Game.ClientState.Objects.Enums.BattleNpcSubKind.Combatant && npc.IsTargetable && !npc.IsDead)
+		{
+			return npc.CurrentHp != 0;
+		}
+		return false;
+	}
+
+	public static bool IsCombatTarget(DungeonProfile profile, IBattleNpc npc)
+	{
+		if (!LiveCombatTarget(npc))
+		{
+			return false;
+		}
+		if (npc.IsHostile())
+		{
+			return true;
+		}
+		return DungeonEnemyTypes.Of(profile, npc) != DungeonEnemyKind.Normal;
+	}
+
+	public static bool Unpulled(DungeonProfile profile, IBattleNpc npc)
+	{
+		if (DungeonEnemyTypes.MandragoraOrder(profile, npc) >= 0)
+		{
+			return (npc.StatusFlags & StatusFlags.InCombat) == 0;
+		}
+		return false;
+	}
+
+	public static IBattleNpc? NearestEnemy(DungeonProfile profile, out int count)
 	{
 		count = 0;
 		Vector3 playerPosition = PlayerPosition;
@@ -380,7 +411,7 @@ internal static class DungeonField
 		for (int i = 0; i < objects.Length; i++)
 		{
 			IGameObject gameObject = objects[i];
-			if (!(gameObject is IBattleNpc { BattleNpcKind: Dalamud.Game.ClientState.Objects.Enums.BattleNpcSubKind.Combatant } battleNpc) || !gameObject.IsTargetable || gameObject.IsDead || battleNpc.CurrentHp == 0 || !battleNpc.IsHostile() || (!mandragoras && Unpulled(profile, battleNpc)))
+			if (!(gameObject is IBattleNpc battleNpc) || !IsCombatTarget(profile, battleNpc))
 			{
 				continue;
 			}
@@ -396,120 +427,6 @@ internal static class DungeonField
 			}
 		}
 		return result;
-	}
-
-	public static bool Unpulled(DungeonProfile profile, IBattleNpc npc)
-	{
-		if (profile.MandragoraOrder(npc.NameId) >= 0)
-		{
-			return (npc.StatusFlags & StatusFlags.InCombat) == 0;
-		}
-		return false;
-	}
-
-	public static bool UnpulledMandragora(DungeonProfile profile)
-	{
-		if (profile.MandragoraNameIds.Length == 0)
-		{
-			return false;
-		}
-		IObjectTable objects = Svc.Objects;
-		for (int i = 0; i < objects.Length; i++)
-		{
-			IGameObject gameObject = objects[i];
-			if (gameObject is IBattleNpc { BattleNpcKind: Dalamud.Game.ClientState.Objects.Enums.BattleNpcSubKind.Combatant } battleNpc && gameObject.IsTargetable && !gameObject.IsDead && battleNpc.CurrentHp != 0 && Unpulled(profile, battleNpc))
-			{
-				return true;
-			}
-		}
-		return false;
-	}
-
-	public static bool AnyMandragora(DungeonProfile profile)
-	{
-		if (profile.MandragoraNameIds.Length == 0)
-		{
-			return false;
-		}
-		IObjectTable objects = Svc.Objects;
-		for (int i = 0; i < objects.Length; i++)
-		{
-			IGameObject gameObject = objects[i];
-			if (gameObject is IBattleNpc { BattleNpcKind: Dalamud.Game.ClientState.Objects.Enums.BattleNpcSubKind.Combatant } battleNpc && gameObject.IsTargetable && !gameObject.IsDead && battleNpc.CurrentHp != 0 && profile.MandragoraOrder(battleNpc.NameId) >= 0)
-			{
-				return true;
-			}
-		}
-		return false;
-	}
-
-	public static IBattleNpc? NearestNonMandragora(DungeonProfile profile)
-	{
-		Vector3 playerPosition = PlayerPosition;
-		IBattleNpc result = null;
-		float num = 2025f;
-		IObjectTable objects = Svc.Objects;
-		for (int i = 0; i < objects.Length; i++)
-		{
-			IGameObject gameObject = objects[i];
-			if (gameObject is IBattleNpc { BattleNpcKind: Dalamud.Game.ClientState.Objects.Enums.BattleNpcSubKind.Combatant } battleNpc && gameObject.IsTargetable && !gameObject.IsDead && battleNpc.CurrentHp != 0 && battleNpc.IsHostile() && profile.MandragoraOrder(battleNpc.NameId) < 0)
-			{
-				float num2 = Vector3.DistanceSquared(playerPosition, battleNpc.Position);
-				if (num2 < num)
-				{
-					num = num2;
-					result = battleNpc;
-				}
-			}
-		}
-		return result;
-	}
-
-	public static IBattleNpc? PriorityEnemy(DungeonProfile profile, bool bonusFirst, bool mandragorasInOrder)
-	{
-		if (!bonusFirst && !mandragorasInOrder && profile.FirstNameIds.Length == 0)
-		{
-			return null;
-		}
-		Vector3 playerPosition = PlayerPosition;
-		IBattleNpc battleNpc = null;
-		float num = 2025f;
-		IBattleNpc battleNpc2 = null;
-		int num2 = int.MaxValue;
-		IBattleNpc battleNpc3 = null;
-		float num3 = 2025f;
-		IObjectTable objects = Svc.Objects;
-		for (int i = 0; i < objects.Length; i++)
-		{
-			IGameObject gameObject = objects[i];
-			if (!(gameObject is IBattleNpc { BattleNpcKind: Dalamud.Game.ClientState.Objects.Enums.BattleNpcSubKind.Combatant } battleNpc4) || !gameObject.IsTargetable || gameObject.IsDead || battleNpc4.CurrentHp == 0 || !battleNpc4.IsHostile())
-			{
-				continue;
-			}
-			float num4 = Vector3.DistanceSquared(playerPosition, battleNpc4.Position);
-			if (num4 > 2025f)
-			{
-				continue;
-			}
-			if (bonusFirst && profile.IsBonus(battleNpc4.NameId) && num4 < num)
-			{
-				num = num4;
-				battleNpc = battleNpc4;
-				continue;
-			}
-			int num5 = (mandragorasInOrder ? profile.MandragoraOrder(battleNpc4.NameId) : (-1));
-			if (num5 >= 0 && num5 < num2)
-			{
-				num2 = num5;
-				battleNpc2 = battleNpc4;
-			}
-			else if (profile.IsFirst(battleNpc4.NameId) && num4 < num3)
-			{
-				num3 = num4;
-				battleNpc3 = battleNpc4;
-			}
-		}
-		return battleNpc ?? battleNpc2 ?? battleNpc3;
 	}
 
 	private unsafe static bool Faded(IGameObject coffer)

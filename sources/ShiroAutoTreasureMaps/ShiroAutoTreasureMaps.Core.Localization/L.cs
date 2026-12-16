@@ -482,7 +482,9 @@ internal static class L
 
 		public static readonly LocString PurposeVnavmesh = new LocString("plugins.purpose.vnavmesh", "Pathfinding, flying, and movement to each dig spot.");
 
-		public static readonly LocString PurposeBossMod = new LocString("plugins.purpose.bossMod", "Auto-rotation, targeting, and dodging while fighting coffer guards.");
+		public static readonly LocString PurposeBossMod = new LocString("plugins.purpose.bossMod", "Movement, positioning, and boss-module avoidance during fights; targeting is controlled by this plugin.");
+
+		public static readonly LocString PurposeRotationSolver = new LocString("plugins.purpose.rotationSolver", "Damage rotation in Henched mode against the target chosen by this plugin.");
 
 		public static readonly LocString PurposeLifestream = new LocString("plugins.purpose.lifestream", "World visits, to buy maps on the cheapest world of the data centre.");
 	}
@@ -573,6 +575,13 @@ internal static class L
 		public static readonly LocString New = new LocString("changelog.new", "New");
 
 		public static readonly LocPlural Changes = new LocPlural("changelog.changes", "{0} change", "{0} changes");
+
+		public static readonly LocString[] Release1637 = new LocString[3]
+		{
+			new LocString("changelog.r1637.1", "Combat automation was rebuilt around BossMod Reborn's Movement Only preset and Rotation Solver Reborn's Henched mode: this plugin now chooses the target itself, BossMod Reborn only moves and dodges, and Rotation Solver Reborn only performs the rotation. The old custom combat presets and xan/veyn support are gone"),
+			new LocString("changelog.r1637.2", "Treasure dungeon targeting now follows a clearer order: tanks first recover enemies whose main target is not the tank, then fleeing bonus enemies, then bosses and normal enemies; combat bonus enemies and mandragoras are only chosen when nothing else is available"),
+			new LocString("changelog.r1637.3", "Outdoor treasure guards use the same tank threat recovery, and accidental-aggro retaliation now stays passive: after the attacker dies, the plugin does not chain-pull unrelated nearby enemies")
+		};
 
 		public static readonly LocString[] Release1600 = new LocString[2]
 		{
@@ -977,25 +986,17 @@ internal static class L
 
 		public static readonly LocString GroupBonus = new LocString("dungeon.group.bonus", "Bonus enemies");
 
-		public static readonly LocString PreferBonus = new LocString("dungeon.preferBonus", "Attack bonus enemies first");
 
-		public static readonly LocString PreferBonusHelp = new LocString("dungeon.preferBonusHelp", "Rare enemies that drop extra loot and run off if left too long, such as the goldy cat and the vaultkeeper, are attacked before anything else.");
 
-		public static readonly LocString PerDungeonBonus = new LocString("dungeon.perDungeonBonus", "Per dungeon");
 
 		public static readonly LocString PerDungeonNone = new LocString("dungeon.perDungeonNone", "All attack first");
 
 		public static readonly LocPlural PerDungeonCustom = new LocPlural("dungeon.perDungeonCustom", "{0} not first", "{0} not first");
 
-		public static readonly LocString PerDungeonBonusHelp = new LocString("dungeon.perDungeonBonusHelp", "Not first leaves this dungeon's bonus enemies to the usual order, so the other enemies are not left hitting you.");
 
-		public static readonly LocString BonusFirstName = new LocString("dungeon.bonus.first.name", "Attack first");
 
-		public static readonly LocString BonusFirstDetail = new LocString("dungeon.bonus.first.detail", "Bonus enemies are attacked before anything else here.");
 
-		public static readonly LocString BonusLastName = new LocString("dungeon.bonus.last.name", "Not first");
 
-		public static readonly LocString BonusLastDetail = new LocString("dungeon.bonus.last.detail", "Bonus enemies are fought like the rest here, so the other enemies are not left hitting you.");
 
 		public static readonly LocString MandragorasInOrder = new LocString("dungeon.mandragorasInOrder", "Kill the mandragora party in order");
 

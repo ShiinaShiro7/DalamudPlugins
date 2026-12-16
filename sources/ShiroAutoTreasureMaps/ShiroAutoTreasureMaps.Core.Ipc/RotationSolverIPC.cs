@@ -10,29 +10,33 @@ internal sealed class RotationSolverIPC
 	private enum StateCommandType : byte
 	{
 		Off = 0,
-		Auto = 1,
-		TargetOnly = 2,
-		Manual = 3,
-		AutoDuty = 4,
-		Henched = 5,
-		PvP = 6
+		Henched = 5
 	}
 
-	private const string ChangeOperatingModeFailed = "[ATM] RotationSolver ChangeOperatingMode failed";
+	private enum TargetHostileType : byte
+	{
+		AllTargetsCanAttack = 0
+	}
 
-	private const string AutorotationActiveFailed = "[ATM] RotationSolver AutorotationActive failed";
+	private enum SettingOverride : byte
+	{
+		UseSetting = 0,
+		ForceOff = 1
+	}
 
 	private static RotationSolverIPC? instance;
 
 	private readonly ICallGateSubscriber<StateCommandType, object> changeOperatingMode;
 
+	private readonly ICallGateSubscriber<StateCommandType, TargetHostileType, SettingOverride, SettingOverride, SettingOverride, object> changeOperatingModeWithOverrides;
+
 	private readonly ICallGateSubscriber<bool> autorotationActive;
 
-	private bool henchedByUs;
+	private bool henchedActive;
 
 	private bool unavailableLogged;
 
-	private bool externallyActiveLogged;
+	public bool HenchedActive => henchedActive;
 
 	public static RotationSolverIPC Instance => instance ?? (instance = new RotationSolverIPC());
 
@@ -52,54 +56,54 @@ internal sealed class RotationSolverIPC
 	{
 		IDalamudPluginInterface pluginInterface = Svc.PluginInterface;
 		changeOperatingMode = pluginInterface.GetIpcSubscriber<StateCommandType, object>("RotationSolverReborn.ChangeOperatingMode");
+		changeOperatingModeWithOverrides = pluginInterface.GetIpcSubscriber<StateCommandType, TargetHostileType, SettingOverride, SettingOverride, SettingOverride, object>("RotationSolverReborn.ChangeOperatingModeWithOverrides");
 		autorotationActive = pluginInterface.GetIpcSubscriber<bool>("RotationSolverReborn.AutorotationActive");
 	}
 
 	public bool IsAutorotationActive()
 	{
-		return IpcGate.Invoke(autorotationActive.HasFunction, autorotationActive.InvokeFunc, fallback: true, "[ATM] RotationSolver AutorotationActive failed", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Ipc\\RotationSolverIPC.cs");
+		return IpcGate.Invoke(autorotationActive.HasFunction, autorotationActive.InvokeFunc, fallback: false, "[ATM] RotationSolver AutorotationActive failed", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Ipc\\RotationSolverIPC.cs");
 	}
 
-	public bool HoldHenched()
+	public bool StartHenched()
 	{
-		if (henchedByUs)
-		{
-			return true;
-		}
 		if (!IsAvailable)
 		{
 			if (!unavailableLogged)
 			{
 				unavailableLogged = true;
-				RunLog.Warning("Rotation Solver Reborn IPC is not available; the modern BossMod combat preset cannot start a damage rotation.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Ipc\\RotationSolverIPC.cs");
+				RunLog.Warning("Rotation Solver Reborn IPC is not available; no damage rotation will run.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Ipc\\RotationSolverIPC.cs");
 			}
 			return false;
 		}
-		if (IsAutorotationActive())
+		bool result;
+		if (changeOperatingModeWithOverrides.HasAction)
 		{
-			if (!externallyActiveLogged)
+			result = IpcGate.Invoke(changeOperatingModeWithOverrides.HasAction, () =>
 			{
-				externallyActiveLogged = true;
-				RunLog.Info("Rotation Solver Reborn is already active; leaving its current targeting mode unchanged.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Ipc\\RotationSolverIPC.cs");
-			}
-			return false;
+				changeOperatingModeWithOverrides.InvokeAction(StateCommandType.Henched, TargetHostileType.AllTargetsCanAttack, SettingOverride.ForceOff, SettingOverride.UseSetting, SettingOverride.UseSetting);
+				return true;
+			}, fallback: false, "[ATM] RotationSolver ChangeOperatingModeWithOverrides failed", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Ipc\\RotationSolverIPC.cs");
 		}
-		bool result = IpcGate.Invoke(changeOperatingMode.HasAction, () =>
+		else
 		{
-			changeOperatingMode.InvokeAction(StateCommandType.Henched);
-			return true;
-		}, fallback: false, "[ATM] RotationSolver ChangeOperatingMode failed", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Ipc\\RotationSolverIPC.cs");
-		henchedByUs = result;
-		if (result)
-		{
-			RunLog.Info("Rotation Solver Reborn is in Henched mode while the treasure combat preset is active.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Ipc\\RotationSolverIPC.cs");
+			result = IpcGate.Invoke(changeOperatingMode.HasAction, () =>
+			{
+				changeOperatingMode.InvokeAction(StateCommandType.Henched);
+				return true;
+			}, fallback: false, "[ATM] RotationSolver ChangeOperatingMode failed", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Ipc\\RotationSolverIPC.cs");
 		}
+		if (result && !henchedActive)
+		{
+			RunLog.Info("Rotation Solver Reborn is in Henched mode; it follows the target chosen by this plugin.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Ipc\\RotationSolverIPC.cs");
+		}
+		henchedActive |= result;
 		return result;
 	}
 
-	public void ReleaseHenched()
+	public void Stop()
 	{
-		if (!henchedByUs)
+		if (!changeOperatingMode.HasAction)
 		{
 			return;
 		}
@@ -108,10 +112,10 @@ internal sealed class RotationSolverIPC
 			changeOperatingMode.InvokeAction(StateCommandType.Off);
 			return true;
 		}, fallback: false, "[ATM] RotationSolver ChangeOperatingMode failed", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Ipc\\RotationSolverIPC.cs");
-		if (result)
+		if (result && henchedActive)
 		{
-			henchedByUs = false;
-			RunLog.Info("Rotation Solver Reborn leaves Henched mode because the treasure combat preset is no longer active.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Ipc\\RotationSolverIPC.cs");
+			RunLog.Info("Rotation Solver Reborn is off.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Ipc\\RotationSolverIPC.cs");
 		}
+		henchedActive = false;
 	}
 }

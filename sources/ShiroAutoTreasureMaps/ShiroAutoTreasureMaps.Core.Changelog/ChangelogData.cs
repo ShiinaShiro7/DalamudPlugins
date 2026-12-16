@@ -5,8 +5,9 @@ namespace ShiroAutoTreasureMaps.Core.Changelog;
 
 internal static class ChangelogData
 {
-	public static readonly ChangelogEntry[] Entries = new ChangelogEntry[7]
+	public static readonly ChangelogEntry[] Entries = new ChangelogEntry[8]
 	{
+		new ChangelogEntry("1.6.3.7", "2026-12-17", L.Changelog.Release1637),
 		new ChangelogEntry("1.6.0.0", "2026-11-07", L.Changelog.Release1600),
 		new ChangelogEntry("1.5.0.0", "2026-11-04", L.Changelog.Release1500),
 		new ChangelogEntry("1.4.0.0", "2026-11-03", L.Changelog.Release1400),

@@ -11,10 +11,6 @@ internal static class DungeonSettings
 {
 	private const string GateOverrideId = "##atm_dungeon_gate_each";
 
-	private const string BonusOverrideId = "##atm_dungeon_bonus_each_row";
-
-	private const string BonusOverridesNodeId = "###atm_dungeon_bonus_each";
-
 	private static readonly LocString[] GateNames = new LocString[3]
 	{
 		L.Dungeon.GateRandomName,
@@ -41,14 +37,6 @@ internal static class DungeonSettings
 
 	private static readonly string[] gateOverrideLabels = new string[GateOverrideNames.Length];
 
-	private static readonly LocString[] BonusOverrideNames = new LocString[2]
-	{
-		L.Dungeon.BonusFirstName,
-		L.Dungeon.BonusLastName
-	};
-
-	private static readonly string[] bonusOverrideLabels = new string[BonusOverrideNames.Length];
-
 	private static readonly LocString[] LureNames = new LocString[3]
 	{
 		L.Dungeon.LureAskName,
@@ -64,10 +52,6 @@ internal static class DungeonSettings
 	};
 
 	private static readonly string[] lureLabels = new string[LureNames.Length];
-
-	private static CachedText bonusOverridesTitle;
-
-	private static CachedText bonusOverridesSummary;
 
 	public static void Draw(Configuration configuration)
 	{
@@ -156,74 +140,15 @@ internal static class DungeonSettings
 	{
 		if (Gw.BeginSection(Loc.T(L.Dungeon.GroupBonus)))
 		{
-			bool value = configuration.DungeonPreferBonusEnemies;
-			if (SettingsControls.ToggleRow(Loc.T(L.Dungeon.PreferBonus), Loc.T(L.Dungeon.PreferBonusHelp), "##atm_dungeon_bonus", ref value))
+			bool value = configuration.DungeonMandragorasInOrder;
+			if (SettingsControls.ToggleRow(Loc.T(L.Dungeon.MandragorasInOrder), Loc.T(L.Dungeon.MandragorasInOrderHelp), "##atm_dungeon_mandragoras", ref value))
 			{
-				configuration.DungeonPreferBonusEnemies = value;
-				configuration.SaveDebounced();
-			}
-			if (configuration.DungeonPreferBonusEnemies)
-			{
-				DrawBonusOverrides(configuration);
-			}
-			bool value2 = configuration.DungeonMandragorasInOrder;
-			if (SettingsControls.ToggleRow(Loc.T(L.Dungeon.MandragorasInOrder), Loc.T(L.Dungeon.MandragorasInOrderHelp), "##atm_dungeon_mandragoras", ref value2))
-			{
-				configuration.DungeonMandragorasInOrder = value2;
+				configuration.DungeonMandragorasInOrder = value;
 				configuration.SaveDebounced();
 			}
 			SettingsControls.Note(Loc.T(L.Dungeon.MandragorasSoloNote), Styling.AccentAmber);
 		}
 		Gw.EndSection();
-	}
-
-	private static void DrawBonusOverrides(Configuration configuration)
-	{
-		int num = 0;
-		foreach (bool value in configuration.DungeonPreferBonusOverrides.Values)
-		{
-			if (!value)
-			{
-				num++;
-			}
-		}
-		string text = bonusOverridesTitle.Get(0L, (long _) => Loc.T(L.Dungeon.PerDungeonBonus) + "###atm_dungeon_bonus_each");
-		if (!Gw.TreeNode(trailing: bonusOverridesSummary.Get(num, (long count) => (count != 0L) ? Loc.Plural(L.Dungeon.PerDungeonCustom, (int)count) : Loc.T(L.Dungeon.PerDungeonNone)), label: text))
-		{
-			return;
-		}
-		SettingsControls.Translate(BonusOverrideNames, bonusOverrideLabels);
-		ReadOnlySpan<TreasureDungeonHandler> all = DungeonRegistry.All;
-		for (int num2 = 0; num2 < all.Length; num2++)
-		{
-			DungeonProfile profile = all[num2].Profile;
-			if (profile.BonusNameIds.Length != 0)
-			{
-				DrawBonusOverride(configuration, profile);
-			}
-		}
-		Gw.TreePop();
-	}
-
-	private static void DrawBonusOverride(Configuration configuration, DungeonProfile profile)
-	{
-		string key = profile.Key;
-		int selected = ((configuration.DungeonPreferBonusOverrides.TryGetValue(key, out var value) && !value) ? 1 : 0);
-		ImGui.PushID(key);
-		bool flag = SettingsControls.ComboRow(TerritoryNames.Of(profile.TerritoryId), string.Empty, Loc.T(L.Dungeon.PerDungeonBonusHelp), "##atm_dungeon_bonus_each_row", ref selected, bonusOverrideLabels);
-		ImGui.PopID();
-		if (flag)
-		{
-			if (selected == 0)
-			{
-				configuration.DungeonPreferBonusOverrides.Remove(key);
-			}
-			else
-			{
-				configuration.DungeonPreferBonusOverrides[key] = false;
-			}
-			configuration.SaveDebounced();
-		}
 	}
 
 	private static void DrawLure(Configuration configuration)

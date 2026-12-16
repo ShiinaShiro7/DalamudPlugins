@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using ShiroAutoTreasureMaps.Core.Ipc;
 using ShiroAutoTreasureMaps.Core.Tasks;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.Enums;
@@ -147,10 +146,6 @@ internal sealed class TankbusterWatcher : IDisposable
 
 	private long windowEndsAtMs;
 
-	private bool bossModMitigationHeld;
-
-	private long bossModNextApplyMs;
-
 	private (uint Caster, uint Action) answering;
 
 	private readonly List<uint> pressed = new List<uint>();
@@ -167,7 +162,6 @@ internal sealed class TankbusterWatcher : IDisposable
 	public void Dispose()
 	{
 		Svc.Framework.Update -= OnUpdate;
-		HoldBossModMitigation(hold: false);
 	}
 
 	private unsafe void OnUpdate(IFramework _)
@@ -177,7 +171,6 @@ internal sealed class TankbusterWatcher : IDisposable
 		IPlayerCharacter localPlayer = Svc.Objects.LocalPlayer;
 		uint[] array = ((localPlayer == null) ? null : MitigationsFor(localPlayer.ClassJob.RowId));
 		bool flag = instance.Configuration.TankbusterMitigation && controller.Running && !controller.Paused && array != null;
-		HoldBossModMitigation(flag);
 		if (!flag || array == null || localPlayer == null || localPlayer.IsDead || !Svc.Condition[ConditionFlag.InCombat])
 		{
 			handled.Clear();
@@ -300,32 +293,6 @@ internal sealed class TankbusterWatcher : IDisposable
 			}
 		}
 		return num;
-	}
-
-	private void HoldBossModMitigation(bool hold)
-	{
-		if (!hold)
-		{
-			if (bossModMitigationHeld)
-			{
-				bossModMitigationHeld = false;
-				bossModNextApplyMs = 0L;
-				BossModIPC.Instance.ClearTransientStrategy("Auto Treasure Maps", "BossMod.Autorotation.xan.TankAI", "Personal mits");
-				RunLog.Info("Tankbuster: the combat plugin's tank module uses its personal mitigations again.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Game\\Watchers\\TankbusterWatcher.cs");
-			}
-			return;
-		}
-		long tickCount = Environment.TickCount64;
-		if (tickCount >= bossModNextApplyMs)
-		{
-			bossModNextApplyMs = tickCount + 5000;
-			bool flag = BossModIPC.Instance.AddTransientStrategy("Auto Treasure Maps", "BossMod.Autorotation.xan.TankAI", "Personal mits", "Disabled");
-			if (flag && !bossModMitigationHeld)
-			{
-				RunLog.Info("Tankbuster: the combat plugin's tank module leaves the personal mitigations to this plugin while the run is on.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Game\\Watchers\\TankbusterWatcher.cs");
-			}
-			bossModMitigationHeld = flag;
-		}
 	}
 
 	private static uint[]? MitigationsFor(uint classJobId)

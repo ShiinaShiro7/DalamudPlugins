@@ -4,5 +4,6 @@ public enum ExternalPlugin
 {
 	Vnavmesh,
 	BossMod,
+	RotationSolver,
 	Lifestream
 }

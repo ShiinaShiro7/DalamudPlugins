@@ -205,7 +205,6 @@ internal sealed class AutoWorkRun(TreasureSession session, TreasureProgress prog
 			{
 				return;
 			}
-			EnsureCombatPreset();
 			ReleaseCombatMovement("work-spot");
 			progress.SetPhase(TreasurePhase.Preparing);
 			Status = Loc.T(L.Work.StatusSpotWait);
@@ -231,23 +230,6 @@ internal sealed class AutoWorkRun(TreasureSession session, TreasureProgress prog
 	}
 
 	private const float FieldGuardRangeMeters = 60f;
-
-	private static bool WorkTargetRelevant(IGameObject target, bool inDungeon)
-	{
-		if (target.IsDead)
-		{
-			return false;
-		}
-		if (EnmityList.Contains(target.EntityId))
-		{
-			return true;
-		}
-		if (inDungeon)
-		{
-			return target is IBattleNpc battleNpc && battleNpc.IsHostile();
-		}
-		return TreasureGuards.IsHuntGuard(target);
-	}
 
 	private bool WorkHuntOver(bool inDungeon, int liveGuards)
 	{
@@ -280,7 +262,7 @@ internal sealed class AutoWorkRun(TreasureSession session, TreasureProgress prog
 			Diag("work-spot: on a gatherer class; skipping the fight.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoWorkRun.cs");
 			return;
 		}
-		EnsureCombatPreset();
+		CombatAutomation.Enter("work-spot");
 		ReleaseCombatMovement("work-spot");
 		long overSince = 0L;
 		long vaultQuietAt = 0L;
@@ -331,7 +313,7 @@ internal sealed class AutoWorkRun(TreasureSession session, TreasureProgress prog
 					DungeonProfile? profile = DungeonRegistry.Find(territory)?.Profile;
 					if (profile != null)
 					{
-						engage = DungeonField.NearestEnemy(profile, Plugin.Instance.Configuration.DungeonMandragorasInOrder, out live);
+						engage = DungeonField.NearestEnemy(profile, out live);
 						finalFloor = FinalFloorReached(profile, dungeonSeenAt);
 						if (profile.Kind == DungeonKind.Gate)
 						{
@@ -450,15 +432,15 @@ internal sealed class AutoWorkRun(TreasureSession session, TreasureProgress prog
 				{
 					overSince = 0L;
 				}
-				await KeepPresetFighting("work-spot");
-				IGameObject? target = Svc.Targets.Target;
-				if (target != null && (target.IsDead || !WorkTargetRelevant(target, inDungeon)))
+				await KeepCombatAutomation("work-spot");
+				DungeonProfile? targetProfile = (inDungeon ? DungeonRegistry.Find(territory)?.Profile : null);
+				if (targetProfile != null)
 				{
-					Svc.Targets.Target = null;
+					ManageDungeonTarget(targetProfile, Plugin.Instance.Configuration.DungeonMandragorasInOrder, "work-spot");
 				}
-				if (!inCombat && Svc.Targets.Target == null && engage != null)
+				else if (!inDungeon)
 				{
-					Svc.Targets.Target = engage;
+					ManageGuardTarget(Svc.Objects.LocalPlayer?.Position ?? Vector3.Zero, FieldGuardRangeMeters, ownOnly: false, "work-spot");
 				}
 				string status = FightStatus();
 				if (Status != status)
@@ -472,7 +454,7 @@ internal sealed class AutoWorkRun(TreasureSession session, TreasureProgress prog
 		finally
 		{
 			StopWorkMove();
-			BossModIPC.Instance.ClearActive();
+			CombatAutomation.Exit("work-spot");
 			HoldCombatMovement("work-spot");
 		}
 	}
@@ -495,7 +477,7 @@ internal sealed class AutoWorkRun(TreasureSession session, TreasureProgress prog
 					break;
 				}
 				long now = Environment.TickCount64;
-				if (DungeonField.NearestEnemy(profile, Plugin.Instance.Configuration.DungeonMandragorasInOrder, out _) != null)
+				if (DungeonField.NearestEnemy(profile, out _) != null)
 				{
 					break;
 				}

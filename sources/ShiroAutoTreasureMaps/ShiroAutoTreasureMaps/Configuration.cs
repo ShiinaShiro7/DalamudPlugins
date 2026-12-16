@@ -38,8 +38,6 @@ public sealed class Configuration : IPluginConfiguration
 
 	public bool LightTheme { get; set; }
 
-	public int BundledCombatPresetRevision { get; set; }
-
 	public AfterRunAction AfterRun { get; set; }
 
 	public string PostRunCommands { get; set; } = string.Empty;
@@ -68,10 +66,6 @@ public sealed class Configuration : IPluginConfiguration
 	public bool DungeonFollowGateHint { get; set; } = true;
 
 	public LurePolicy DungeonLurePolicy { get; set; }
-
-	public bool DungeonPreferBonusEnemies { get; set; }
-
-	public Dictionary<string, bool> DungeonPreferBonusOverrides { get; set; } = new Dictionary<string, bool>();
 
 	public bool DungeonMandragorasInOrder { get; set; }
 
@@ -280,16 +274,6 @@ public sealed class Configuration : IPluginConfiguration
 			return DungeonGatePolicy;
 		}
 		return value;
-	}
-
-	public bool PreferBonusFor(string dungeonKey)
-	{
-		bool value;
-		if (DungeonPreferBonusEnemies)
-		{
-			return !DungeonPreferBonusOverrides.TryGetValue(dungeonKey, out value) | value;
-		}
-		return false;
 	}
 
 	public DelayRange DelayFor(HumanAction action)

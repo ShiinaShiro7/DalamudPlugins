@@ -317,7 +317,7 @@ internal sealed class TreasureController
 
 	private static void ReleaseHelpers()
 	{
-		BossModIPC.Instance.ClearActive();
+		CombatAutomation.Exit("run");
 		BossModIPC.Instance.ReleaseMovement();
 		NavmeshIPC.Instance.Stop();
 	}

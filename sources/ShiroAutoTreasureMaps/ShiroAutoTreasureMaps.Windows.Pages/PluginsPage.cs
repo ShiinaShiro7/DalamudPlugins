@@ -52,6 +52,7 @@ internal sealed class PluginsPage
 		{
 			ExternalPlugin.Vnavmesh => Loc.T(L.Plugins.PurposeVnavmesh), 
 			ExternalPlugin.BossMod => Loc.T(L.Plugins.PurposeBossMod), 
+			ExternalPlugin.RotationSolver => Loc.T(L.Plugins.PurposeRotationSolver), 
 			ExternalPlugin.Lifestream => Loc.T(L.Plugins.PurposeLifestream), 
 			_ => ExternalPlugins.Catalog[plugin].Purpose, 
 		};
