@@ -4,5 +4,6 @@ public enum LurePolicy : byte
 {
 	AskMe,
 	OpenCoffer,
-	Auto
+	Auto,
+	CustomChoice
 }

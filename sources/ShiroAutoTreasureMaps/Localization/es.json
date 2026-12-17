@@ -844,5 +844,7 @@
   "dungeon.lure.open.name": "Abrir el cofre",
   "dungeon.lure.open.detail": "Llevarse el tesoro tal cual y saltarse el juego.",
   "dungeon.lure.auto.name": "Desafiar según el botín",
-  "dungeon.lure.auto.detail": "Acepta el primer desafío y decide cada uno de los siguientes por su carta, ya que la carta descubierta es la siguiente sobre la que se adivina, jugando por el mayor promedio. Si el cofre tiene botín raro que la limpieza conserve, toma el tesoro tal cual en vez de desafiar. Cada elección sigue la carta: 1 a 4 mayor, 6 a 9 menor."
+  "dungeon.lure.auto.detail": "Acepta el primer desafío y decide cada uno de los siguientes por su carta, ya que la carta descubierta es la siguiente sobre la que se adivina, jugando por el mayor promedio. Si el cofre tiene botín raro que la limpieza conserve, toma el tesoro tal cual en vez de desafiar. Cada elección sigue la carta: 1 a 4 mayor, 6 a 9 menor.",
+  "dungeon.lure.custom.name": "Elección personalizada",
+  "dungeon.lure.custom.detail": "Si el cofre contiene un Figmental Weapon Coffer o un Timeworn Thief's Map, te deja elegir; de lo contrario, lo abre de inmediato."
 }

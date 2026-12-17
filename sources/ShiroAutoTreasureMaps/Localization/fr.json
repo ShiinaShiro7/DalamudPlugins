@@ -844,5 +844,7 @@
   "dungeon.lure.open.name": "Ouvrir le coffre",
   "dungeon.lure.open.detail": "Prendre le trésor tel quel et passer le jeu.",
   "dungeon.lure.auto.name": "Relever selon le butin",
-  "dungeon.lure.auto.detail": "Relève le premier défi, puis juge chaque suivant sur sa carte, car la carte retournée devient la suivante, en jouant pour la meilleure moyenne. Si le coffre contient un butin rare gardé par le nettoyage, le trésor est pris tel quel au lieu de relever le défi. Chaque choix suit la carte : 1 à 4 plus haut, 6 à 9 plus bas."
+  "dungeon.lure.auto.detail": "Relève le premier défi, puis juge chaque suivant sur sa carte, car la carte retournée devient la suivante, en jouant pour la meilleure moyenne. Si le coffre contient un butin rare gardé par le nettoyage, le trésor est pris tel quel au lieu de relever le défi. Chaque choix suit la carte : 1 à 4 plus haut, 6 à 9 plus bas.",
+  "dungeon.lure.custom.name": "Choix personnalisé",
+  "dungeon.lure.custom.detail": "Si le coffre contient un Figmental Weapon Coffer ou une Timeworn Thief's Map, le choix vous est laissé ; sinon, il est ouvert aussitôt."
 }

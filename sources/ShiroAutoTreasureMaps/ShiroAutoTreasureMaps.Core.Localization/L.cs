@@ -577,6 +577,13 @@ internal static class L
 
 		public static readonly LocPlural Changes = new LocPlural("changelog.changes", "{0} change", "{0} changes");
 
+		public static readonly LocString[] Release1639 = new LocString[3]
+		{
+			new LocString("changelog.r1639.1", "Added a Custom choice Gambler's Lure policy: when the coffer holds a Figmental Weapon Coffer or a Timeworn Thief's Map, the choice is left to you; ordinary coffers are opened at once"),
+			new LocString("changelog.r1639.2", "Fixed treasure dungeon targeting of combat bonus enemies: dormant ones are not pulled ahead of real enemies, but once one is drawn into combat tanks recover its enmity; mandragoras remain strictly last"),
+			new LocString("changelog.r1639.3", "Fixed ground travel with the Chinese vnavmesh 0.9.5.0 rewrite, which no longer appends the requested destination to path results; this restores short routes such as the market board in Old Sharlayan")
+		};
+
 		public static readonly LocString[] Release1638 = new LocString[3]
 		{
 			new LocString("changelog.r1638.1", "Removed the daily gathering supply source: runs no longer switch to Miner or Botanist gearsets, travel to gathering nodes, or gather the daily timeworn map"),
@@ -1026,6 +1033,10 @@ internal static class L
 		public static readonly LocString LureAutoName = new LocString("dungeon.lure.auto.name", "Challenge by the loot");
 
 		public static readonly LocString LureAutoDetail = new LocString("dungeon.lure.auto.detail", "Takes the first challenge and weighs each next one on its card, since the card turned over becomes the next one to guess on, playing for the most on average. When the coffer holds rare loot the cleanup keeps, it takes the treasure as it is instead of challenging. Each guess is made on the card: 1 to 4 high, 6 to 9 low.");
+
+		public static readonly LocString LureCustomName = new LocString("dungeon.lure.custom.name", "Custom choice");
+
+		public static readonly LocString LureCustomDetail = new LocString("dungeon.lure.custom.detail", "Leaves the choice to you when the coffer holds a Figmental Weapon Coffer or a Timeworn Thief's Map; otherwise opens the coffer at once.");
 
 		public static readonly LocString GroupSpoiler = new LocString("dungeon.group.spoiler", "Spoiler");
 

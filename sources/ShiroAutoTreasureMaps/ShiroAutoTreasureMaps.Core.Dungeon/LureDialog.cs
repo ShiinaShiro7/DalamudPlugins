@@ -23,7 +23,20 @@ internal static class LureDialog
 
 	private const int NameOffset = 2;
 
+	private const uint FigmentalWeaponCoffer = 45070u;
+
+	private const uint TimewornThiefsMap = 19770u;
+
+	private static readonly uint[] customChoiceItems = new uint[2] { FigmentalWeaponCoffer, TimewornThiefsMap };
+
 	private static Dictionary<string, uint>? rareByName;
+
+	public static ReadOnlySpan<uint> CustomChoiceItems => customChoiceItems;
+
+	public static bool IsCustomChoice(uint itemId)
+	{
+		return CustomChoiceItems.IndexOf(itemId) >= 0;
+	}
 
 	public unsafe static bool Open()
 	{
@@ -120,6 +133,15 @@ internal static class LureDialog
 			if (rowOrDefault.HasValue)
 			{
 				dictionary.TryAdd(rowOrDefault.GetValueOrDefault().Name.ExtractText(), num);
+			}
+		}
+		for (int j = 0; j < customChoiceItems.Length; j++)
+		{
+			uint num2 = customChoiceItems[j];
+			Item? rowOrDefault2 = excelSheet.GetRowOrDefault(num2);
+			if (rowOrDefault2.HasValue)
+			{
+				dictionary.TryAdd(rowOrDefault2.GetValueOrDefault().Name.ExtractText(), num2);
 			}
 		}
 		rareByName = dictionary;

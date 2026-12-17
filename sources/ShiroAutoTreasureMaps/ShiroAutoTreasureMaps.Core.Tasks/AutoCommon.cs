@@ -2650,7 +2650,8 @@ public abstract class AutoCommon : AutoTask
 			}
 			float distanceSquared = Vector3.DistanceSquared(playerPosition, battleNpc.Position);
 			DungeonEnemyKind kind = DungeonEnemyTypes.Of(profile, battleNpc);
-			if (tank && kind != DungeonEnemyKind.FleeingBonus && IsThreatLoose(battleNpc, localPlayer) && distanceSquared < looseThreatDistance)
+			bool combatBonusEngaged = kind == DungeonEnemyKind.CombatBonus && (battleNpc.StatusFlags & StatusFlags.InCombat) != 0;
+			if (tank && (kind == DungeonEnemyKind.Normal || combatBonusEngaged) && IsThreatLoose(battleNpc, localPlayer) && distanceSquared < looseThreatDistance)
 			{
 				looseThreatDistance = distanceSquared;
 				looseThreat = battleNpc;
@@ -2689,15 +2690,15 @@ public abstract class AutoCommon : AutoTask
 		}
 		IBattleNpc fallback = null;
 		DungeonEnemyKind fallbackKind = DungeonEnemyKind.Normal;
-		if (combatBonus != null && (mandragora == null || combatBonusDistance < mandragoraDistance))
+		if (combatBonus != null)
 		{
 			fallback = combatBonus;
 			fallbackKind = DungeonEnemyKind.CombatBonus;
 		}
 		else
 		{
-			fallback = mandragora ?? combatBonus;
-			fallbackKind = ((mandragora != null) ? DungeonEnemyKind.Mandragora : DungeonEnemyKind.CombatBonus);
+			fallback = mandragora;
+			fallbackKind = DungeonEnemyKind.Mandragora;
 		}
 		IBattleNpc desired = looseThreat ?? fleeingBonus ?? normalEnemy ?? fallback;
 		bool fallbackOnly = looseThreat == null && fleeingBonus == null && normalEnemy == null && fallback != null;
@@ -2963,6 +2964,15 @@ public abstract class AutoCommon : AutoTask
 		{
 			return;
 		}
+		flag = policy == LurePolicy.CustomChoice;
+		if (flag)
+		{
+			flag = await OpenOrdinaryLure("dungeon-lure");
+		}
+		if (flag)
+		{
+			return;
+		}
 		flag = policy == LurePolicy.OpenCoffer;
 		if (flag)
 		{
@@ -2982,6 +2992,23 @@ public abstract class AutoCommon : AutoTask
 				await NextFrame(10);
 			}
 		}
+	}
+
+	private async Task<bool> OpenOrdinaryLure(string scope)
+	{
+		if (!LureDialog.TryReadRareLoot(out List<uint> rare, out int entries))
+		{
+			Warn(scope + ": the lure window's treasure could not be read; leaving the choice to the player.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
+			return false;
+		}
+		List<uint> custom = rare.Where((uint itemId) => LureDialog.IsCustomChoice(itemId)).ToList();
+		if (custom.Count > 0)
+		{
+			string text = string.Join(", ", custom.Select((uint itemId) => NotableLoot.Name(itemId)));
+			Diag($"{scope}: {entries} treasure entr(ies), custom-choice loot [{text}]; leaving the choice to the player.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
+			return false;
+		}
+		return await AnswerLureWindow(scope, challenge: false);
 	}
 
 	private async Task<bool> PlayLure(string scope, DungeonInProgress dungeon)
@@ -4956,6 +4983,15 @@ public abstract class AutoCommon : AutoTask
 		return $"{value}, flight {(flightAvailable ? "available" : "unavailable")}; {value2}";
 	}
 
+	private enum NavmeshPathStyle : byte
+	{
+		Unknown,
+		AppendsRequestedEnd,
+		ActualEndOnly,
+	}
+
+	private static NavmeshPathStyle navmeshPathStyle;
+
 	private async Task<GroundRoute> ProbeGroundRoute(Vector3 from, Vector3 to)
 	{
 		NavmeshIPC instance = NavmeshIPC.Instance;
@@ -4965,38 +5001,88 @@ public abstract class AutoCommon : AutoTask
 			if (vector.HasValue)
 			{
 				Vector3 goal = vector.GetValueOrDefault();
-				Task<List<Vector3>> pending = NavmeshPathfindIPC.Instance.Pathfind(from, goal, fly: false);
-				if (pending == null)
+				NavmeshPathStyle style = await DetectNavmeshPathStyle(from);
+				List<Vector3> waypoints = await AwaitPathfind(NavmeshPathfindIPC.Instance.Pathfind(from, goal, fly: false), 5000, "Route: the ground route query faulted: ");
+				if (waypoints == null)
 				{
 					return default;
 				}
-				long deadline = Environment.TickCount64 + 5000;
-				while (!pending.IsCompleted)
-				{
-					if (CancelToken.IsCancellationRequested || Environment.TickCount64 >= deadline)
-					{
-						return default;
-					}
-					await NextFrame();
-				}
-				if (!pending.IsCompletedSuccessfully)
-				{
-					Diag("Route: the ground route query faulted: " + pending.Exception?.GetBaseException().Message, "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Route.cs");
-					return default;
-				}
-				return MeasureGroundRoute(pending.Result, from, goal);
+				return MeasureGroundRoute(waypoints, from, goal, style);
 			}
 		}
 		return default;
 	}
 
-	private static GroundRoute MeasureGroundRoute(List<Vector3>? waypoints, Vector3 from, Vector3 goal)
+	private async Task<NavmeshPathStyle> DetectNavmeshPathStyle(Vector3 from)
 	{
-		if (waypoints == null || waypoints.Count < 2)
+		if (navmeshPathStyle != NavmeshPathStyle.Unknown)
+		{
+			return navmeshPathStyle;
+		}
+		Vector3? nearest = NavmeshIPC.Instance.NearestPoint(from);
+		if (!nearest.HasValue)
+		{
+			return NavmeshPathStyle.Unknown;
+		}
+		Vector3 point = nearest.GetValueOrDefault();
+		List<Vector3> probe = await AwaitPathfind(NavmeshPathfindIPC.Instance.Pathfind(point, point, fly: false), 2000, null);
+		NavmeshPathStyle detected = NavmeshPathStyle.Unknown;
+		if (probe != null)
+		{
+			if (probe.Count == 1)
+			{
+				detected = NavmeshPathStyle.ActualEndOnly;
+			}
+			else if (probe.Count >= 2 && Vector3.DistanceSquared(probe[0], probe[probe.Count - 1]) < 0.0001f)
+			{
+				detected = NavmeshPathStyle.AppendsRequestedEnd;
+			}
+		}
+		if (detected != NavmeshPathStyle.Unknown)
+		{
+			navmeshPathStyle = detected;
+			Diag($"Route: vnavmesh path answers use the {(detected == NavmeshPathStyle.ActualEndOnly ? "actual endpoint" : "appended requested endpoint")} format.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Route.cs");
+		}
+		return detected;
+	}
+
+	private async Task<List<Vector3>> AwaitPathfind(Task<List<Vector3>> pending, int timeoutMs, string faultPrefix)
+	{
+		if (pending == null)
+		{
+			return null;
+		}
+		long deadline = Environment.TickCount64 + timeoutMs;
+		while (!pending.IsCompleted)
+		{
+			if (CancelToken.IsCancellationRequested || Environment.TickCount64 >= deadline)
+			{
+				return null;
+			}
+			await NextFrame();
+		}
+		if (!pending.IsCompletedSuccessfully)
+		{
+			if (faultPrefix != null)
+			{
+				Diag(faultPrefix + pending.Exception?.GetBaseException().Message, "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Route.cs");
+			}
+			return null;
+		}
+		return pending.Result;
+	}
+
+	private static GroundRoute MeasureGroundRoute(List<Vector3> waypoints, Vector3 from, Vector3 goal, NavmeshPathStyle style)
+	{
+		if (waypoints == null || waypoints.Count == 0)
 		{
 			return default;
 		}
-		int num = waypoints.Count - 2;
+		int num = ((style == NavmeshPathStyle.ActualEndOnly) ? (waypoints.Count - 1) : (waypoints.Count - 2));
+		if (num < 0)
+		{
+			return default;
+		}
 		float num2 = Vector3.Distance(from, waypoints[0]);
 		for (int i = 1; i <= num; i++)
 		{

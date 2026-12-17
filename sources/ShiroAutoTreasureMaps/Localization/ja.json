@@ -844,5 +844,7 @@
   "dungeon.lure.open.name": "宝箱を開ける",
   "dungeon.lure.open.detail": "罠には挑まず、そのままの財宝を受け取ります。",
   "dungeon.lure.auto.name": "中身で挑戦回数を決める",
-  "dungeon.lure.auto.detail": "1回目は挑戦し、以降は次のカードを見て期待値が最大になるように判断します（めくれた右のカードが次の左のカードになるため）。整理で残すレアアイテムが宝箱にあるときは、挑戦せずにそのまま受け取ります。ハイ・ローはカードで決めます（1〜4はハイ、6〜9はロー）。"
+  "dungeon.lure.auto.detail": "1回目は挑戦し、以降は次のカードを見て期待値が最大になるように判断します（めくれた右のカードが次の左のカードになるため）。整理で残すレアアイテムが宝箱にあるときは、挑戦せずにそのまま受け取ります。ハイ・ローはカードで決めます（1〜4はハイ、6〜9はロー）。",
+  "dungeon.lure.custom.name": "カスタム選択",
+  "dungeon.lure.custom.detail": "宝箱に Figmental Weapon Coffer または Timeworn Thief's Map があるときは自分で選び、それ以外ではすぐに開けます。"
 }

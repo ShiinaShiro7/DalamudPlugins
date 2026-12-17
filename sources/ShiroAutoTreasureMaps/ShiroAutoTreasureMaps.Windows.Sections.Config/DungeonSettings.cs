@@ -37,18 +37,20 @@ internal static class DungeonSettings
 
 	private static readonly string[] gateOverrideLabels = new string[GateOverrideNames.Length];
 
-	private static readonly LocString[] LureNames = new LocString[3]
+	private static readonly LocString[] LureNames = new LocString[4]
 	{
 		L.Dungeon.LureAskName,
 		L.Dungeon.LureOpenName,
-		L.Dungeon.LureAutoName
+		L.Dungeon.LureAutoName,
+		L.Dungeon.LureCustomName
 	};
 
-	private static readonly LocString[] LureDetails = new LocString[3]
+	private static readonly LocString[] LureDetails = new LocString[4]
 	{
 		L.Dungeon.LureAskDetail,
 		L.Dungeon.LureOpenDetail,
-		L.Dungeon.LureAutoDetail
+		L.Dungeon.LureAutoDetail,
+		L.Dungeon.LureCustomDetail
 	};
 
 	private static readonly string[] lureLabels = new string[LureNames.Length];
