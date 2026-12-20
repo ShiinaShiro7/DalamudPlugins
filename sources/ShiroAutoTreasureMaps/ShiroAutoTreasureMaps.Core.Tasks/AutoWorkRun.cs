@@ -101,7 +101,6 @@ internal sealed class AutoWorkRun(TreasureSession session, TreasureProgress prog
 				}
 				Status = Loc.T(L.Work.StatusWaitCoord);
 				progress.SetPhase(TreasurePhase.Preparing);
-				TryAnswerRoll();
 				await WaitUntilTimed(() => watcher.HasPending || CancelToken.IsCancellationRequested, SpotWaitMs, "work-wait", 1, logTimeout: false);
 				continue;
 			}
@@ -117,9 +116,10 @@ internal sealed class AutoWorkRun(TreasureSession session, TreasureProgress prog
 				continue;
 			}
 			var bagsBefore = BagSnapshot.Capture();
+			var discardsBefore = LootCleanup.CaptureDiscards();
 			progress.SetPhase(TreasurePhase.Travelling);
 			Status = Loc.T(L.Work.StatusToSpot);
-			bool arrived = await TravelTo(link.TerritoryId, destination.GetValueOrDefault(), SpotArriveWithinMeters);
+			bool arrived = await TravelTo(link.TerritoryId, destination.GetValueOrDefault(), SpotArriveWithinMeters, cleanupEnRoute: true);
 			if (CancelToken.IsCancellationRequested)
 			{
 				break;
@@ -129,10 +129,12 @@ internal sealed class AutoWorkRun(TreasureSession session, TreasureProgress prog
 				Warn($"Work: could not reach {link.Sender}'s spot in {TerritoryNames.Of(link.TerritoryId)}; skipping.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoWorkRun.cs");
 				continue;
 			}
+			StartNotedLootCleanup();
 			await SafeDismount("work-spot");
 			await WorkSpotHunt();
-			LootCleanup.Note(bagsBefore);
-			(int gil, var items) = BagSnapshot.Gains(bagsBefore, BagSnapshot.Capture());
+			var bagsAfter = LootCleanup.BagsWithoutDiscardsSince(discardsBefore, BagSnapshot.Capture());
+			LootCleanup.Note(bagsBefore, bagsAfter);
+			(int gil, var items) = BagSnapshot.Gains(bagsBefore, bagsAfter);
 			session.RecordWorkSpot(gil, items.IsDefault ? 0 : items.Length);
 			bool portal = Messages.ArrivedSince(TreasureLogMessages.PortalAppeared, huntBeganMs)
 				|| Messages.ArrivedSince(TreasureLogMessages.PortalPrepared, huntBeganMs);
@@ -207,7 +209,6 @@ internal sealed class AutoWorkRun(TreasureSession session, TreasureProgress prog
 			ReleaseCombatMovement("work-spot");
 			progress.SetPhase(TreasurePhase.Preparing);
 			Status = Loc.T(L.Work.StatusSpotWait);
-			TryAnswerRoll();
 			await WaitUntilTimed(() => HuntEngaged() || watcher.HasPending || CancelToken.IsCancellationRequested, SpotWaitMs, "work-wait", 1, logTimeout: false);
 		}
 		if (CancelToken.IsCancellationRequested || watcher.HasPending)
@@ -446,7 +447,6 @@ internal sealed class AutoWorkRun(TreasureSession session, TreasureProgress prog
 				{
 					Status = status;
 				}
-				TryAnswerRoll();
 				await NextFrame(15);
 			}
 		}
@@ -560,7 +560,6 @@ internal sealed class AutoWorkRun(TreasureSession session, TreasureProgress prog
 						skipped[sackId] = position;
 					}
 				}
-				TryAnswerRoll();
 				await NextFrame(5);
 			}
 		}
@@ -891,27 +890,6 @@ internal sealed class AutoWorkRun(TreasureSession session, TreasureProgress prog
 		}
 	}
 
-	private long nextRollAt;
-
-	private void TryAnswerRoll()
-	{
-		long now = Environment.TickCount64;
-		if (now < nextRollAt)
-		{
-			return;
-		}
-		LootRoll choice = Plugin.Instance.Configuration.WorkLootRoll;
-		if (choice == LootRoll.Manual || !LootRolls.Available)
-		{
-			return;
-		}
-		if (LootRolls.Pending(static _ => true) > 0)
-		{
-			nextRollAt = now + 1000;
-			LootRolls.Roll(choice, static _ => true);
-		}
-	}
-
 	private async Task SettleWorkRolls()
 	{
 		LootRoll choice = Plugin.Instance.Configuration.WorkLootRoll;
@@ -920,7 +898,6 @@ internal sealed class AutoWorkRun(TreasureSession session, TreasureProgress prog
 			return;
 		}
 		long deadline = Environment.TickCount64 + 30000;
-		long nextRollAt = 0L;
 		long quietSince = Environment.TickCount64;
 		while (!CancelToken.IsCancellationRequested)
 		{
@@ -932,11 +909,6 @@ internal sealed class AutoWorkRun(TreasureSession session, TreasureProgress prog
 			if (LootRolls.Pending(static _ => true) > 0)
 			{
 				quietSince = now;
-				if (now >= nextRollAt)
-				{
-					nextRollAt = now + 1000;
-					LootRolls.Roll(choice, static _ => true);
-				}
 			}
 			await NextFrame(30);
 		}

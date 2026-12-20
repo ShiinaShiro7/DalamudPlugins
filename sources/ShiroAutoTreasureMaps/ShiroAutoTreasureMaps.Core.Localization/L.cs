@@ -577,6 +577,15 @@ internal static class L
 
 		public static readonly LocPlural Changes = new LocPlural("changelog.changes", "{0} change", "{0} changes");
 
+		public static readonly LocString[] Release1650 = new LocString[5]
+		{
+			new LocString("changelog.r1650.1", "Fixed the first approach in Cenote Ja Ja Gural: when the starting ring blocks movement before the coffer interaction happens, the plugin no longer waits out the full coffer answer timeout before retrying, so it moves on as soon as the ring clears"),
+			new LocString("changelog.r1650.2", "Treasure chests left by bonus enemies now finish on events such as opening, disappearing or loot changing instead of waiting for the fade-out tail, saving several seconds"),
+			new LocString("changelog.r1650.3", "Treasure dungeon fights no longer wait for the combat flag to clear; live-enemy scanning with a 1.5 second quiet window ends fights sooner without mistaking wave gaps"),
+			new LocString("changelog.r1650.4", "Loot rolling now runs in the background in both modes, removing the serial rolling pauses after coffers and treasure dungeons"),
+			new LocString("changelog.r1650.5", "Automatic discard now happens while travelling to dig spots once mounted; treasure mode finishes discarding before digging close spots, while work mode can keep discarding during combat")
+		};
+
 		public static readonly LocString[] Release1640 = new LocString[2]
 		{
 			new LocString("changelog.r1640.1", "The Custom choice Gambler's Lure policy now uses the high/low solver when the coffer holds a Figmental Weapon Coffer or a Timeworn Thief's Map: it decides whether to challenge or stop and chooses each guess; ordinary coffers are still opened at once"),

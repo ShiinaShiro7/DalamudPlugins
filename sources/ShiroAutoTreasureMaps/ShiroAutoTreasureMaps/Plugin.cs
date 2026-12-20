@@ -7,6 +7,7 @@ using ShiroAutoTreasureMaps.Core;
 using ShiroAutoTreasureMaps.Core.Cleanup;
 using ShiroAutoTreasureMaps.Core.Debug;
 using ShiroAutoTreasureMaps.Core.Dungeon;
+using ShiroAutoTreasureMaps.Core.Game.Ops;
 using ShiroAutoTreasureMaps.Core.Game.Watchers;
 using ShiroAutoTreasureMaps.Core.Localization;
 using ShiroAutoTreasureMaps.Core.Market;
@@ -381,6 +382,7 @@ public sealed class Plugin : IDalamudPlugin, IDisposable
 		Controller.Tick();
 		LootPrices.Tick();
 		LootCleanup.Tick();
+		LootRollMachine.Tick();
 		VaultSpoiler.Tick();
 	}
 

@@ -105,9 +105,37 @@ internal static class DungeonField
 		return candidate.ObjectKind switch
 		{
 			Dalamud.Game.ClientState.Objects.Enums.ObjectKind.EventObj => profile.IsCoffer(candidate.BaseId), 
-			Dalamud.Game.ClientState.Objects.Enums.ObjectKind.Treasure => !Faded(candidate), 
+			Dalamud.Game.ClientState.Objects.Enums.ObjectKind.Treasure => TreasureUnopened(candidate), 
 			_ => false, 
 		};
+	}
+
+	public unsafe static bool TreasureOpened(IGameObject coffer)
+	{
+		if (coffer.ObjectKind != Dalamud.Game.ClientState.Objects.Enums.ObjectKind.Treasure || coffer.Address == 0)
+		{
+			return false;
+		}
+		FFXIVClientStructs.FFXIV.Client.Game.Object.Treasure* address = (FFXIVClientStructs.FFXIV.Client.Game.Object.Treasure*)coffer.Address;
+		if ((int)address->State >= (int)FFXIVClientStructs.FFXIV.Client.Game.Object.Treasure.TreasureState.Opened)
+		{
+			return true;
+		}
+		return (address->Flags & (FFXIVClientStructs.FFXIV.Client.Game.Object.Treasure.TreasureFlags.Opened | FFXIVClientStructs.FFXIV.Client.Game.Object.Treasure.TreasureFlags.FadedOut)) != 0;
+	}
+
+	private unsafe static bool TreasureUnopened(IGameObject coffer)
+	{
+		if (coffer.Address == 0)
+		{
+			return false;
+		}
+		FFXIVClientStructs.FFXIV.Client.Game.Object.Treasure* address = (FFXIVClientStructs.FFXIV.Client.Game.Object.Treasure*)coffer.Address;
+		if ((int)address->State != (int)FFXIVClientStructs.FFXIV.Client.Game.Object.Treasure.TreasureState.Unopened)
+		{
+			return false;
+		}
+		return (address->Flags & (FFXIVClientStructs.FFXIV.Client.Game.Object.Treasure.TreasureFlags.Opened | FFXIVClientStructs.FFXIV.Client.Game.Object.Treasure.TreasureFlags.FadedOut)) == 0;
 	}
 
 	public static bool AnyAdvanceObject(DungeonProfile profile)
@@ -427,20 +455,5 @@ internal static class DungeonField
 			}
 		}
 		return result;
-	}
-
-	private unsafe static bool Faded(IGameObject coffer)
-	{
-		if (coffer.Address == 0)
-		{
-			return true;
-		}
-		FFXIVClientStructs.FFXIV.Client.Game.Object.Treasure* address = (FFXIVClientStructs.FFXIV.Client.Game.Object.Treasure*)coffer.Address;
-		FFXIVClientStructs.FFXIV.Client.Game.Object.Treasure.TreasureState state = address->State;
-		if (state - 4 > FFXIVClientStructs.FFXIV.Client.Game.Object.Treasure.TreasureState.Opening)
-		{
-			return (address->Flags & FFXIVClientStructs.FFXIV.Client.Game.Object.Treasure.TreasureFlags.FadedOut) != 0;
-		}
-		return true;
 	}
 }

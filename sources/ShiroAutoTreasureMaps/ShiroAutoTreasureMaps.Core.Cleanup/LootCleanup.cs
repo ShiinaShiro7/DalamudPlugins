@@ -56,6 +56,8 @@ internal static class LootCleanup
 
 	private static readonly List<PendingLoot> preview = new List<PendingLoot>();
 
+	private static readonly Dictionary<uint, int> discardedTotals = new Dictionary<uint, int>();
+
 	private static bool running;
 
 	private static ulong ownerContentId;
@@ -98,7 +100,26 @@ internal static class LootCleanup
 		}
 	}
 
-	public static void Note(Dictionary<uint, int>? bagsBefore)
+	public static Dictionary<uint, int> CaptureDiscards()
+	{
+		return new Dictionary<uint, int>(discardedTotals);
+	}
+
+	public static Dictionary<uint, int> BagsWithoutDiscardsSince(Dictionary<uint, int> discardsBefore, Dictionary<uint, int> bags)
+	{
+		Dictionary<uint, int> adjusted = new Dictionary<uint, int>(bags);
+		foreach (var (key, total) in discardedTotals)
+		{
+			int discarded = total - discardsBefore.GetValueOrDefault(key);
+			if (discarded > 0)
+			{
+				adjusted[key] = adjusted.GetValueOrDefault(key) + discarded;
+			}
+		}
+		return adjusted;
+	}
+
+	public static void Note(Dictionary<uint, int> bagsBefore, Dictionary<uint, int> bagsAfter = null)
 	{
 		DropPreview();
 		if (!Plugin.Instance.Configuration.AutoDiscard || bagsBefore == null)
@@ -114,7 +135,7 @@ internal static class LootCleanup
 		}
 		ownerContentId = contentId;
 		int autoDiscardMaxQuantity = Plugin.Instance.Configuration.AutoDiscardMaxQuantity;
-		foreach (var item3 in BagSnapshot.KeyedGains(bagsBefore, BagSnapshot.Capture()))
+		foreach (var item3 in BagSnapshot.KeyedGains(bagsBefore, bagsAfter ?? BagSnapshot.Capture()))
 		{
 			uint item = item3.Key;
 			int item2 = item3.Gained;
@@ -431,6 +452,7 @@ internal static class LootCleanup
 			return;
 		}
 		long tickCount = Environment.TickCount64;
+		ConsumeLastSlotIfGone();
 		if (tickCount < nextActionAtMs)
 		{
 			return;
@@ -493,6 +515,8 @@ internal static class LootCleanup
 		{
 			return;
 		}
+		uint key = BagSnapshot.Key(lastItemId, lastHighQuality);
+		discardedTotals[key] = discardedTotals.GetValueOrDefault(key) + lastQuantity;
 		int num = IndexOf(lastItemId, lastHighQuality);
 		if (num >= 0)
 		{
@@ -654,7 +678,7 @@ internal static class LootCleanup
 	private static bool CharacterFree()
 	{
 		IPlayerCharacter localPlayer = Svc.Objects.LocalPlayer;
-		if (localPlayer != null && !localPlayer.IsDead && !Svc.Condition[ConditionFlag.InCombat] && !Svc.Condition[ConditionFlag.BetweenAreas] && !Svc.Condition[ConditionFlag.BetweenAreas51] && !Svc.Condition[ConditionFlag.Casting] && !Svc.Condition[ConditionFlag.Occupied] && !Svc.Condition[ConditionFlag.OccupiedInEvent])
+		if (localPlayer != null && !localPlayer.IsDead && !Svc.Condition[ConditionFlag.BetweenAreas] && !Svc.Condition[ConditionFlag.BetweenAreas51] && !Svc.Condition[ConditionFlag.Casting] && !Svc.Condition[ConditionFlag.Occupied] && !Svc.Condition[ConditionFlag.OccupiedInEvent])
 		{
 			return !Svc.Condition[ConditionFlag.OccupiedInQuestEvent];
 		}

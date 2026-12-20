@@ -457,7 +457,7 @@ public abstract class AutoCommon : AutoTask
 
 	private const int LeaveQuietMs = 5000;
 
-	private const int DungeonFieldQuietMs = 3000;
+	private const int DungeonFieldQuietMs = 1500;
 
 	private const int DungeonFightCapMs = 600000;
 
@@ -1372,8 +1372,6 @@ public abstract class AutoCommon : AutoTask
 		{
 			Warn("Loot: rolling is not available in this game version; the rolls are left to you.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Coffer.cs");
 		}
-		long nextRollAt = 0L;
-		int rollRounds = 0;
 		long lastFingerprint = BagSnapshot.Fingerprint();
 		long quietSince = Environment.TickCount64;
 		long deadline = Environment.TickCount64 + 15000;
@@ -1382,19 +1380,13 @@ public abstract class AutoCommon : AutoTask
 			long tickCount = Environment.TickCount64;
 			ReadHuntClock();
 			num = LootRolls.Pending(fromCoffer);
-			if (num > 0 && choice != LootRoll.Manual && rollRounds < 2 && tickCount >= nextRollAt)
-			{
-				LootRolls.Roll(choice, fromCoffer);
-				rollRounds++;
-				nextRollAt = tickCount + 3000;
-			}
 			long num2 = BagSnapshot.Fingerprint();
 			if (num2 != lastFingerprint)
 			{
 				lastFingerprint = num2;
 				quietSince = tickCount;
 			}
-			if ((num == 0 || choice == LootRoll.Manual || (rollRounds >= 2 && tickCount >= nextRollAt)) && tickCount - quietSince >= 2000)
+			if ((num == 0 || choice == LootRoll.Manual) && tickCount - quietSince >= 2000)
 			{
 				break;
 			}
@@ -1824,6 +1816,7 @@ public abstract class AutoCommon : AutoTask
 
 	private async Task<DigResult> DigOnce(MapInProgress map)
 	{
+		StartNotedLootCleanup();
 		await FightOffAttackers("map-dig");
 		if (DigOps.RecastActive())
 		{
@@ -1839,6 +1832,11 @@ public abstract class AutoCommon : AutoTask
 			return new DigResult(DigAnswer.Cancelled);
 		}
 		if (!(await GroundedForDig()))
+		{
+			return new DigResult(DigAnswer.Cancelled);
+		}
+		await FinishNotedLootCleanupBeforeDig("map-dig");
+		if (CancelToken.IsCancellationRequested)
 		{
 			return new DigResult(DigAnswer.Cancelled);
 		}
@@ -2190,7 +2188,7 @@ public abstract class AutoCommon : AutoTask
 		{
 			return DungeonStep.Bonus;
 		}
-		if (ECommons.DalamudServices.Svc.Condition[ConditionFlag.InCombat] || context.NearestEnemy(out var _) != null)
+		if (context.NearestEnemy(out var _) != null)
 		{
 			return DungeonStep.Fight;
 		}
@@ -2513,6 +2511,8 @@ public abstract class AutoCommon : AutoTask
 		{
 			return;
 		}
+		long bagsBeforeTreasure = ((coffer.ObjectKind == ObjectKind.Treasure) ? BagSnapshot.Fingerprint() : 0L);
+		int rollsBeforeTreasure = ((coffer.ObjectKind == ObjectKind.Treasure) ? LootRolls.Pending(static _ => true) : 0);
 		long since = TreasureMessageWatcher.Now;
 		bool cofferInteracted = await context.Interact(() => ECommons.DalamudServices.Svc.Objects.SearchById(cofferId), $"coffer {cofferId:X}", Answered, "dungeon-coffer");
 		context.Dungeon.NoteCofferInteractionFinished(listedCoffer);
@@ -2529,9 +2529,17 @@ public abstract class AutoCommon : AutoTask
 				Warn("dungeon-coffer: the coffer asks '" + text + "', which is not the coffer's known question; leaving it to you.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
 			}
 		}
-		await WaitUntilTimed(() => context.FieldBusy() || (!listedCoffer && !(ECommons.DalamudServices.Svc.Objects.SearchById(cofferId)?.IsTargetable ?? false)), 6000, "coffer answer");
+		if (cofferInteracted)
+		{
+			await WaitUntilTimed(() => (coffer.ObjectKind != ObjectKind.Treasure && context.FieldBusy()) || TreasureCompletionSignal() != null || (!listedCoffer && !(ECommons.DalamudServices.Svc.Objects.SearchById(cofferId)?.IsTargetable ?? false)), CofferAnswerMs, "coffer answer");
+		}
+		else
+		{
+			Diag($"dungeon-scan: coffer {cofferId:X} was not interacted with; retrying without the answer wait", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
+		}
 		Diag($"dungeon-scan: after coffer interaction in round {context.Dungeon.Round}, fieldBusy {context.FieldBusy()}, cofferInteractions {context.Dungeon.CofferInteractionsThisRound}; {DescribeDungeonEnemyScan(context)}", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
-		string value = (Messages.TryGetLatest(6967u, since, out var _) ? ", the lure is set" : string.Empty);
+		string completion = TreasureCompletionSignal();
+		string value = (Messages.TryGetLatest(6967u, since, out var _) ? ", the lure is set" : string.Empty) + ((completion != null) ? (", treasure completion " + completion) : string.Empty);
 		AutoCommon autoCommon = this;
 		DefaultInterpolatedStringHandler defaultInterpolatedStringHandler = new DefaultInterpolatedStringHandler(41, 4);
 		defaultInterpolatedStringHandler.AppendFormatted("dungeon-coffer");
@@ -2543,10 +2551,45 @@ public abstract class AutoCommon : AutoTask
 		defaultInterpolatedStringHandler.AppendFormatted(DescribeField(context));
 		defaultInterpolatedStringHandler.AppendLiteral(".");
 		autoCommon.Diag(defaultInterpolatedStringHandler.ToStringAndClear(), "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
+		string TreasureCompletionSignal()
+		{
+			if (coffer.ObjectKind != ObjectKind.Treasure)
+			{
+				return null;
+			}
+			IGameObject current = ECommons.DalamudServices.Svc.Objects.SearchById(cofferId);
+			if (current == null)
+			{
+				return "object gone";
+			}
+			if (DungeonField.TreasureOpened(current))
+			{
+				return "opened state";
+			}
+			if (!current.IsTargetable)
+			{
+				return "untargetable";
+			}
+			if (BagSnapshot.Fingerprint() != bagsBeforeTreasure)
+			{
+				return "bags changed";
+			}
+			if (LootRolls.Pending(static _ => true) > rollsBeforeTreasure)
+			{
+				return "loot roll pending";
+			}
+			return null;
+		}
+
 		bool Answered()
 		{
-			if (!context.FieldBusy() && !NpcInteraction.SelectYesnoOpen())
+			bool fieldBusyAnswers = coffer.ObjectKind != ObjectKind.Treasure && context.FieldBusy();
+			if (!fieldBusyAnswers && !NpcInteraction.SelectYesnoOpen())
 			{
+				if (TreasureCompletionSignal() != null)
+				{
+					return true;
+				}
 				return !(ECommons.DalamudServices.Svc.Objects.SearchById(cofferId)?.IsTargetable ?? false);
 			}
 			return true;
@@ -2579,16 +2622,15 @@ public abstract class AutoCommon : AutoTask
 					return;
 				}
 				context.NearestEnemy(out var enemies);
-				bool inCombat = ECommons.DalamudServices.Svc.Condition[ConditionFlag.InCombat];
 				ShowFight(context.Dungeon.Round, enemies);
-				if (enemies == 0 && !inCombat)
+				if (enemies == 0)
 				{
 					long tickCount = Environment.TickCount64;
 					if (quietSince == 0L)
 					{
 						quietSince = tickCount;
 					}
-					else if (tickCount - quietSince >= 3000)
+					else if (tickCount - quietSince >= DungeonFieldQuietMs)
 					{
 						Diag($"dungeon-fight: the field is clear; {DescribeDungeonEnemyScan(context)}", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
 						return;
@@ -3240,28 +3282,12 @@ public abstract class AutoCommon : AutoTask
 	{
 		EnterStep(TreasurePhase.Looting);
 		Status = "Looting";
-		LootRoll choice = CurrentLootRoll();
 		Func<uint, bool> any = (uint _) => true;
-		int rounds = 0;
-		long nextRollAt = 0L;
 		long deadline = Environment.TickCount64 + 15000;
 		while (!CancelToken.IsCancellationRequested && Environment.TickCount64 < deadline && LootRolls.Pending(any) > 0)
 		{
-			long tickCount = Environment.TickCount64;
-			if (choice != LootRoll.Manual && rounds < 2 && tickCount >= nextRollAt)
-			{
-				int value = LootRolls.Roll(choice, any);
-				Diag($"Dungeon loot: rolled {choice} on {value} item(s); {LootRolls.Describe()}.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
-				rounds++;
-				nextRollAt = tickCount + 3000;
-			}
-			else if (rounds >= 2 && tickCount >= nextRollAt)
-			{
-				break;
-			}
 			await NextFrame(10);
 		}
-		await DelayMs(2000);
 		if (LootRolls.Pending(any) > 0)
 		{
 			Diag($"Dungeon loot: {LootRolls.Pending(any)} item(s) still wait on a roll; trying again in {20}s.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
@@ -4237,7 +4263,7 @@ public abstract class AutoCommon : AutoTask
 	{
 		EnterStep(TreasurePhase.Travelling);
 		await HoldCombatMovementAndSettle("map-travel");
-		if (!(await TravelTo(spot.TerritoryId, spot.Position, 2f)))
+		if (!(await TravelTo(spot.TerritoryId, spot.Position, 2f, cleanupEnRoute: true)))
 		{
 			if (!CancelToken.IsCancellationRequested)
 			{
@@ -4463,7 +4489,6 @@ public abstract class AutoCommon : AutoTask
 				ECommons.DalamudServices.Svc.Chat.Print("[ATM] " + Loc.T(L.Dungeon.ChatPortalInParty));
 				return PortalStep.Skipped;
 			}
-			await DiscardNotedLoot(30000, "Portal");
 			if (CancelToken.IsCancellationRequested)
 			{
 				return PortalStep.Stop;
@@ -4515,7 +4540,6 @@ public abstract class AutoCommon : AutoTask
 		}
 		session.ClearOwnDungeon();
 		await WaitUntilTimed(() => !Zoning() && NpcInteraction.PlayerReady(), 30000, "back outside");
-		await DiscardNotedLoot(20000, "Dungeon");
 		return CancelToken.IsCancellationRequested ? PortalStep.Stop : PortalStep.Cleared;
 	}
 
@@ -5570,7 +5594,7 @@ public abstract class AutoCommon : AutoTask
 		}
 	}
 
-	protected async Task<bool> TravelTo(uint territoryId, Vector3 destination, float arriveWithin, bool groundStalled = false)
+	protected async Task<bool> TravelTo(uint territoryId, Vector3 destination, float arriveWithin, bool groundStalled = false, bool cleanupEnRoute = false)
 	{
 		string zoneName = TerritoryNames.Of(territoryId);
 		Diag($"Travel: to {zoneName} ({territoryId}) at {FormatPosition(destination)} within {arriveWithin:F1}m, starting in territory {ECommons.DalamudServices.Svc.ClientState.TerritoryType} ({ConditionTag()})", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Travel.cs");
@@ -5588,7 +5612,7 @@ public abstract class AutoCommon : AutoTask
 				}
 				await NoteTeleportLanding();
 			}
-			ZoneTravelResult zoneTravelResult = await TravelWithinZone(territoryId, destination, arriveWithin, zoneName, groundStalled);
+			ZoneTravelResult zoneTravelResult = await TravelWithinZone(territoryId, destination, arriveWithin, zoneName, groundStalled, cleanupEnRoute);
 			if (zoneTravelResult != ZoneTravelResult.LeftZone)
 			{
 				return zoneTravelResult == ZoneTravelResult.Arrived;
@@ -5637,7 +5661,7 @@ public abstract class AutoCommon : AutoTask
 		return false;
 	}
 
-	private async Task<ZoneTravelResult> TravelWithinZone(uint territoryId, Vector3 destination, float arriveWithin, string zoneName, bool groundStalled)
+	private async Task<ZoneTravelResult> TravelWithinZone(uint territoryId, Vector3 destination, float arriveWithin, string zoneName, bool groundStalled, bool cleanupEnRoute)
 	{
 		await WaitForNavmeshReady(60000, 60);
 		if (CancelToken.IsCancellationRequested)
@@ -5699,7 +5723,7 @@ public abstract class AutoCommon : AutoTask
 				Warn($"Travel: no ground route reaches the spot in {zoneName} from here or from an attuned aetheryte (the nearest floor is {plan.ShortfallMeters:F0}m short of it), and flying is not available; giving up", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Travel.cs");
 				return ZoneTravelResult.Failed;
 			}
-			LegOutcome legOutcome = await RunTravelLeg(plan, target, arriveWithin, mountingAllowed, (int)remainingMs, scope, zoneName);
+			LegOutcome legOutcome = await RunTravelLeg(plan, target, arriveWithin, mountingAllowed, (int)remainingMs, scope, zoneName, cleanupEnRoute);
 			if (legOutcome != LegOutcome.Remount && !CancelToken.IsCancellationRequested && !Arrived(target, destination, arriveWithin))
 			{
 				if (legOutcome == LegOutcome.MountFailed)
@@ -5762,7 +5786,7 @@ public abstract class AutoCommon : AutoTask
 		return ZoneTravelResult.Failed;
 	}
 
-	private async Task<LegOutcome> RunTravelLeg(LegPlan plan, Vector3 target, float arriveWithin, bool mountingAllowed, int watchdogMs, string scope, string zoneName)
+	private async Task<LegOutcome> RunTravelLeg(LegPlan plan, Vector3 target, float arriveWithin, bool mountingAllowed, int watchdogMs, string scope, string zoneName, bool cleanupEnRoute)
 	{
 		bool ride = plan.Rides;
 		bool canRemount = mountingAllowed && !ride;
@@ -5814,6 +5838,10 @@ public abstract class AutoCommon : AutoTask
 		return (Environment.TickCount64 - startedAt < 1500) ? LegOutcome.FalseStart : LegOutcome.EndedShort;
 		bool AbortIfStalled()
 		{
+			if (cleanupEnRoute)
+			{
+				StartEnRouteLootCleanup();
+			}
 			if (Environment.TickCount64 >= nextProgressLogAt)
 			{
 				nextProgressLogAt = Environment.TickCount64 + 15000;
@@ -6275,18 +6303,13 @@ public abstract class AutoCommon : AutoTask
 		Configuration configuration = Plugin.Instance.Configuration;
 		bool repairDue = UpkeepRepairDue(configuration);
 		bool breakDue = UpkeepBreakDue(configuration);
-		bool cleanupDue = UpkeepCleanupDue(configuration);
-		if (!repairDue && !breakDue && !cleanupDue && !UpkeepConsumablesDue(configuration))
+		if (!repairDue && !breakDue && !UpkeepConsumablesDue(configuration))
 		{
 			return false;
 		}
 		if (!(await UpkeepWaitUntilFree()))
 		{
 			return false;
-		}
-		if (cleanupDue)
-		{
-			await RunScheduledCleanup();
 		}
 		if (repairDue && !CancelToken.IsCancellationRequested)
 		{
@@ -6317,15 +6340,6 @@ public abstract class AutoCommon : AutoTask
 		if (configuration.CityBreaksEnabled && Environment.TickCount64 >= breakRetryAtMs)
 		{
 			return mapsSinceBreak >= Math.Max(1, configuration.HumanizerMapsBeforeBreak);
-		}
-		return false;
-	}
-
-	private static bool UpkeepCleanupDue(Configuration configuration)
-	{
-		if (configuration.AutoDiscard)
-		{
-			return LootCleanup.HasPending;
 		}
 		return false;
 	}
@@ -6368,9 +6382,39 @@ public abstract class AutoCommon : AutoTask
 		return false;
 	}
 
-	private Task RunScheduledCleanup()
+	private protected void StartEnRouteLootCleanup()
 	{
-		return DiscardNotedLoot(20000, "Upkeep");
+		if (!Plugin.Instance.Configuration.AutoDiscard || !LootCleanup.HasPending || LootCleanup.Running || !ECommons.DalamudServices.Svc.Condition[ConditionFlag.Mounted] || ECommons.DalamudServices.Svc.Condition[ConditionFlag.MountOrOrnamentTransition])
+		{
+			return;
+		}
+		LootCleanup.Start();
+	}
+
+	private protected void StartNotedLootCleanup()
+	{
+		if (Plugin.Instance.Configuration.AutoDiscard)
+		{
+			LootCleanup.Start();
+		}
+	}
+
+	private async Task FinishNotedLootCleanupBeforeDig(string scope)
+	{
+		if (!Plugin.Instance.Configuration.AutoDiscard || !LootCleanup.HasPending)
+		{
+			return;
+		}
+		Status = "Discarding loot";
+		Diag($"{scope}: finishing {LootCleanup.Pending.Count} kinds of noted loot before the dig");
+		while (!CancelToken.IsCancellationRequested && Plugin.Instance.Configuration.AutoDiscard && LootCleanup.HasPending)
+		{
+			if (!LootCleanup.Running)
+			{
+				LootCleanup.Start();
+			}
+			await NextFrame(10);
+		}
 	}
 
 	private protected async Task DiscardNotedLoot(int timeoutMs, string scope)
