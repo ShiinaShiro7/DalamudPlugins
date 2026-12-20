@@ -577,6 +577,12 @@ internal static class L
 
 		public static readonly LocPlural Changes = new LocPlural("changelog.changes", "{0} change", "{0} changes");
 
+		public static readonly LocString[] Release1640 = new LocString[2]
+		{
+			new LocString("changelog.r1640.1", "The Custom choice Gambler's Lure policy now uses the high/low solver when the coffer holds a Figmental Weapon Coffer or a Timeworn Thief's Map: it decides whether to challenge or stop and chooses each guess; ordinary coffers are still opened at once"),
+			new LocString("changelog.r1640.2", "Fixed work mode getting stuck when unrelated overworld enemies attacked: when no treasure guard remains, it now retaliates only against enemies already attacking or enraged by you, without chain-pulling nearby targets")
+		};
+
 		public static readonly LocString[] Release1639 = new LocString[3]
 		{
 			new LocString("changelog.r1639.1", "Added a Custom choice Gambler's Lure policy: when the coffer holds a Figmental Weapon Coffer or a Timeworn Thief's Map, the choice is left to you; ordinary coffers are opened at once"),
@@ -1036,7 +1042,7 @@ internal static class L
 
 		public static readonly LocString LureCustomName = new LocString("dungeon.lure.custom.name", "Custom choice");
 
-		public static readonly LocString LureCustomDetail = new LocString("dungeon.lure.custom.detail", "Leaves the choice to you when the coffer holds a Figmental Weapon Coffer or a Timeworn Thief's Map; otherwise opens the coffer at once.");
+		public static readonly LocString LureCustomDetail = new LocString("dungeon.lure.custom.detail", "Uses the high/low solver when the coffer holds a Figmental Weapon Coffer or a Timeworn Thief's Map; otherwise opens the coffer at once.");
 
 		public static readonly LocString GroupSpoiler = new LocString("dungeon.group.spoiler", "Spoiler");
 

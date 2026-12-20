@@ -846,5 +846,5 @@
   "dungeon.lure.auto.name": "Ganimete göre meydan oku",
   "dungeon.lure.auto.detail": "İlk meydan okumayı alır, sonrakileri kartına göre tartar, çünkü açılan kart tahmin edilecek bir sonraki karttır; en yüksek ortalamaya oynar. Sandıkta temizliğin sakladığı nadir ganimet varsa meydan okumak yerine hazineyi olduğu gibi alır. Tahmin karta göre yapılır: 1-4 büyük, 6-9 küçük.",
   "dungeon.lure.custom.name": "Özel seçim",
-  "dungeon.lure.custom.detail": "Sandıkta Figmental Weapon Coffer veya Timeworn Thief's Map varsa seçimi sana bırakır; yoksa sandığı hemen açar."
+  "dungeon.lure.custom.detail": "Sandıkta Figmental Weapon Coffer veya Timeworn Thief's Map varsa yüksek/düşük çözücüsünü kullanır; yoksa sandığı hemen açar."
 }

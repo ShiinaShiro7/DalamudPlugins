@@ -437,9 +437,9 @@ internal sealed class AutoWorkRun(TreasureSession session, TreasureProgress prog
 				{
 					ManageDungeonTarget(targetProfile, "work-spot");
 				}
-				else if (!inDungeon)
+				else if (!inDungeon && !ManageGuardTarget(Svc.Objects.LocalPlayer?.Position ?? Vector3.Zero, FieldGuardRangeMeters, ownOnly: false, "work-spot", keepInvalidTarget: true))
 				{
-					ManageGuardTarget(Svc.Objects.LocalPlayer?.Position ?? Vector3.Zero, FieldGuardRangeMeters, ownOnly: false, "work-spot");
+					ManageRetaliationTarget("work-spot");
 				}
 				string status = FightStatus();
 				if (Status != status)

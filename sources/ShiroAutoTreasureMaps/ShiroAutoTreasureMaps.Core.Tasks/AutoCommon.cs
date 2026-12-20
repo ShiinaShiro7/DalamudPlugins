@@ -2758,7 +2758,7 @@ public abstract class AutoCommon : AutoTask
 		return Vector3.DistanceSquared(playerPosition, npc.Position) <= 2025f;
 	}
 
-	private protected bool ManageGuardTarget(Vector3 around, float withinMeters, bool ownOnly, string scope)
+	private protected bool ManageGuardTarget(Vector3 around, float withinMeters, bool ownOnly, string scope, bool keepInvalidTarget = false)
 	{
 		IPlayerCharacter localPlayer = ECommons.DalamudServices.Svc.Objects.LocalPlayer;
 		if (localPlayer == null || localPlayer.IsDead)
@@ -2767,7 +2767,7 @@ public abstract class AutoCommon : AutoTask
 		}
 		IBattleNpc current = ECommons.DalamudServices.Svc.Targets.Target as IBattleNpc;
 		bool currentValid = current != null && ValidGuardTarget(current, around, withinMeters, ownOnly);
-		if (ECommons.DalamudServices.Svc.Targets.Target != null && !currentValid)
+		if (ECommons.DalamudServices.Svc.Targets.Target != null && !currentValid && !keepInvalidTarget)
 		{
 			ECommons.DalamudServices.Svc.Targets.Target = null;
 		}
@@ -2834,7 +2834,7 @@ public abstract class AutoCommon : AutoTask
 		return TreasureGuards.IsOurs(npc);
 	}
 
-	private bool ManageRetaliationTarget(string scope)
+	private protected bool ManageRetaliationTarget(string scope)
 	{
 		IPlayerCharacter localPlayer = ECommons.DalamudServices.Svc.Objects.LocalPlayer;
 		if (localPlayer == null || localPlayer.IsDead)
@@ -2967,7 +2967,7 @@ public abstract class AutoCommon : AutoTask
 		flag = policy == LurePolicy.CustomChoice;
 		if (flag)
 		{
-			flag = await OpenOrdinaryLure("dungeon-lure");
+			flag = await AnswerCustomLure("dungeon-lure", dungeon);
 		}
 		if (flag)
 		{
@@ -2994,7 +2994,7 @@ public abstract class AutoCommon : AutoTask
 		}
 	}
 
-	private async Task<bool> OpenOrdinaryLure(string scope)
+	private async Task<bool> AnswerCustomLure(string scope, DungeonInProgress dungeon)
 	{
 		if (!LureDialog.TryReadRareLoot(out List<uint> rare, out int entries))
 		{
@@ -3005,10 +3005,50 @@ public abstract class AutoCommon : AutoTask
 		if (custom.Count > 0)
 		{
 			string text = string.Join(", ", custom.Select((uint itemId) => NotableLoot.Name(itemId)));
-			Diag($"{scope}: {entries} treasure entr(ies), custom-choice loot [{text}]; leaving the choice to the player.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
-			return false;
+			Diag($"{scope}: {entries} treasure entr(ies), custom-choice loot [{text}]; using the high/low solver.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
+			return await PlayCustomLure(scope, dungeon);
 		}
 		return await AnswerLureWindow(scope, challenge: false);
+	}
+
+	private async Task<bool> PlayCustomLure(string scope, DungeonInProgress dungeon)
+	{
+		if (lureUnattended)
+		{
+			Diag(scope + ": the solver is unattended after a blind guess; taking the treasure as it is.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
+			return await AnswerLureWindow(scope, challenge: false);
+		}
+		int pot = NextLureChallenge(dungeon);
+		int raw = 0;
+		int? card = ((pot > 1) ? DungeonField.LureCardFace(left: false, out raw) : null);
+		bool challenge;
+		string reason;
+		if (card.HasValue)
+		{
+			bool afterTie = LureAfterTie(dungeon);
+			HighLowSolver.Decision decision = (afterTie ? HighLowSolver.SolveAfterTie(pot, card.GetValueOrDefault()) : HighLowSolver.Solve(pot, card.GetValueOrDefault()));
+			challenge = decision.Action != HighLowSolver.Move.Stop;
+			reason = $"solver H {decision.HigherValue:F2}, L {decision.LowerValue:F2}, best {decision.Action}, after tie {afterTie}";
+		}
+		else if (pot == 1)
+		{
+			decimal expected = HighLowSolver.ExpectedBeforeBase(pot);
+			challenge = expected > pot;
+			reason = $"solver expected {expected:F2} before the first card";
+		}
+		else
+		{
+			challenge = false;
+			reason = $"the next card is unreadable (mask 0x{raw:X})";
+		}
+		string value = ((pot == 1) ? "none yet" : (card?.ToString(CultureInfo.InvariantCulture) ?? $"unreadable (mask 0x{raw:X})"));
+		Diag($"{scope}: solver pot {pot}, next card {value}, {reason}: {(challenge ? "challenging" : "taking the treasure")}.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Dungeon.cs");
+		if (!(await AnswerLureWindow(scope, challenge)))
+		{
+			return false;
+		}
+		ECommons.DalamudServices.Svc.Chat.Print(challenge ? ("[ATM] " + Loc.T(L.Dungeon.ChatLureChallenge, pot)) : ("[ATM] " + Loc.T(L.Dungeon.ChatLureTake, pot)));
+		return true;
 	}
 
 	private async Task<bool> PlayLure(string scope, DungeonInProgress dungeon)
@@ -3077,6 +3117,15 @@ public abstract class AutoCommon : AutoTask
 		{
 			int valueOrDefault = shown.GetValueOrDefault();
 			bool flag = valueOrDefault < 5 || (valueOrDefault == 5 && Random.Shared.Next(2) == 0);
+			if (policy == LurePolicy.CustomChoice)
+			{
+				int pot = NextLureChallenge(context.Dungeon);
+				bool afterTie = LureAfterTie(context.Dungeon);
+				HighLowSolver.Decision decision = (afterTie ? HighLowSolver.SolveAfterTie(pot, valueOrDefault) : HighLowSolver.Solve(pot, valueOrDefault));
+				bool high = decision.HigherValue >= decision.LowerValue;
+				await GuessLure(scope, context, high, $"solver pot {pot}, H {decision.HigherValue:F2}, L {decision.LowerValue:F2}, after tie {afterTie}");
+				return;
+			}
 			if (policy == LurePolicy.Auto)
 			{
 				await GuessLure(scope, context, flag, $"the card shows {valueOrDefault}");
@@ -3086,7 +3135,7 @@ public abstract class AutoCommon : AutoTask
 		}
 		while (DungeonField.LureGuessPending() && !CancelToken.IsCancellationRequested && context.InDungeon)
 		{
-			if (!shown.HasValue && policy == LurePolicy.Auto && Environment.TickCount64 - dealtAt >= 60000 && !NpcInteraction.SelectYesnoOpen())
+			if (!shown.HasValue && (policy == LurePolicy.Auto || policy == LurePolicy.CustomChoice) && Environment.TickCount64 - dealtAt >= 60000 && !NpcInteraction.SelectYesnoOpen())
 			{
 				lureUnattended = true;
 				bool flag2 = Random.Shared.Next(2) == 0;
@@ -3141,6 +3190,13 @@ public abstract class AutoCommon : AutoTask
 			}
 			await WaitUntilTimed(() => !DungeonField.LureGuessPending(), 10000, "lure guess taken");
 		}
+	}
+
+	private static bool LureAfterTie(DungeonInProgress dungeon)
+	{
+		bool tied = Messages.TryGetLatest(6965u, dungeon.RoundStartedAtMs, out var tie);
+		bool won = Messages.TryGetLatest(6966u, dungeon.RoundStartedAtMs, out var round);
+		return tied && (!won || tie.AtMs > round.AtMs);
 	}
 
 	private int NextLureChallenge(DungeonInProgress dungeon)

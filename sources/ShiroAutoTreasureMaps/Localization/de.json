@@ -846,5 +846,5 @@
   "dungeon.lure.auto.name": "Nach Beute herausfordern",
   "dungeon.lure.auto.detail": "Nimmt die erste Herausforderung an und wägt jede weitere nach ihrer Karte ab, denn die aufgedeckte Karte ist die nächste, auf die getippt wird; gespielt wird auf den höchsten Durchschnitt. Enthält die Truhe seltene Beute, die die Aufräumung behält, wird der Schatz stattdessen genommen, wie er ist. Getippt wird nach der Karte: 1 bis 4 höher, 6 bis 9 niedriger.",
   "dungeon.lure.custom.name": "Benutzerdefinierte Auswahl",
-  "dungeon.lure.custom.detail": "Enthält die Truhe eine Figmental Weapon Coffer oder eine Timeworn Thief's Map, überlässt sie dir die Wahl; sonst wird die Truhe sofort geöffnet."
+  "dungeon.lure.custom.detail": "Verwendet den High/Low-Solver, wenn die Truhe eine Figmental Weapon Coffer oder eine Timeworn Thief's Map enthält; sonst wird die Truhe sofort geöffnet."
 }
