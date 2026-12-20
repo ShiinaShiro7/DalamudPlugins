@@ -71,7 +71,7 @@ internal sealed class CombatPositionRecoveryController(RunContext context, Enemy
             if (_id == 0) return NavOutcome.Pending;
         }
         bool needsSafety = surface.NeedsSafetyPlan;
-        var state = surface.NavigateToAttack(id, targetPosition, player, range);
+        var state = surface.NavigateToAttack(id, targetPosition, player, EffectiveEngageRange(range));
         var region = surface.AttackRegion;
         var elapsed = TimeSpan.FromSeconds(Math.Clamp((now - _lastUpdate).TotalSeconds, 0, .5));
         _lastUpdate = now;
@@ -172,6 +172,19 @@ internal sealed class CombatPositionRecoveryController(RunContext context, Enemy
         }
         if (BlockedAggroId == id && state == NavigationState.Arrived) BlockedAggroId = 0;
         return state == NavigationState.Arrived ? NavOutcome.Arrived : NavOutcome.Moving;
+    }
+
+    /// <summary>Out-of-combat passive targets never take damage: the rotation plugin
+    /// only fires in combat and standing at hold range cannot change that. Collapse the
+    /// engage range to contact distance so the approach itself forces proximity aggro;
+    /// normal range resumes the moment the target or any other mob engages.</summary>
+    private float EffectiveEngageRange(float range)
+    {
+        if (!float.IsFinite(range) || range <= CombatPositionPolicy.ContactInitiateRange)
+            return range;
+        if (EnemyChaseHelper.IsAggroedToPlayer(_entityId)) return range;
+        if (Service.Condition[ConditionFlag.InCombat]) return range;
+        return CombatPositionPolicy.ContactInitiateRange;
     }
 
     private void RecordStalledAttack(IBattleChara target, Vector3 player, bool holding, DateTime now)
