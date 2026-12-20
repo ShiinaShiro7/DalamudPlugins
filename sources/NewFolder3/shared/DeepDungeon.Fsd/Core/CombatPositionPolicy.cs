@@ -22,10 +22,6 @@ public static class CombatPositionPolicy
 
     public static readonly TimeSpan AttemptLimit = TimeSpan.FromSeconds(30);
     public static readonly TimeSpan UnknownNoProgressLimit = TimeSpan.FromSeconds(15);
-    /// <summary>Contact distance used to force proximity aggro on a passive target:
-    /// the rotation plugin only fires in combat, so out-of-combat engagement
-    /// must close in until the mob itself aggroes.</summary>
-    public const float ContactInitiateRange = 2f;
 
     public static bool IsFinite(Vector3 point) =>
         float.IsFinite(point.X) && float.IsFinite(point.Y) && float.IsFinite(point.Z);
