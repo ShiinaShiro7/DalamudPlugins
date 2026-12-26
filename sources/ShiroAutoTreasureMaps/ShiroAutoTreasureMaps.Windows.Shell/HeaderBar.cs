@@ -13,7 +13,7 @@ namespace ShiroAutoTreasureMaps.Windows.Shell;
 
 internal static class HeaderBar
 {
-	private const string Title = "Auto Treasure Maps";
+	private const string Title = "SATM";
 
 	private const float PadX = 16f;
 
@@ -34,6 +34,8 @@ internal static class HeaderBar
 	private static readonly string closeGlyph = FontAwesomeIcon.Times.ToIconString();
 
 	private static readonly string minimizeGlyph = FontAwesomeIcon.ChevronDown.ToIconString();
+
+	private static readonly string minimizeChipGlyph = FontAwesomeIcon.Minus.ToIconString();
 
 	private static readonly string restoreGlyph = FontAwesomeIcon.ChevronUp.ToIconString();
 
@@ -82,10 +84,10 @@ internal static class HeaderBar
 		float num5 = vector2.X + num3 + 12f * globalScale;
 		using (Fonts.PushHeadline())
 		{
-			Vector2 vector3 = TextDraw.Measure("Auto Treasure Maps");
+			Vector2 vector3 = TextDraw.Measure(Title);
 			if (num5 + vector3.X <= num4)
 			{
-				TextDraw.At("Auto Treasure Maps", new Vector2(num5, num2 - vector3.Y * 0.5f), Styling.TextStrong);
+				TextDraw.At(Title, new Vector2(num5, num2 - vector3.Y * 0.5f), Styling.TextStrong);
 				num5 += vector3.X + 14f * globalScale;
 			}
 		}
@@ -99,10 +101,10 @@ internal static class HeaderBar
 		{
 			DrawCompactInfo(plugin, info, num5, num4 - 14f * globalScale, num2);
 		}
-		DrawButtons(window, vector, num2, compact);
+		DrawButtons(window, vector, num2, compact, plugin.Configuration.MinimizeInsteadOfCollapse);
 	}
 
-	private static void DrawButtons(AppWindow window, Vector2 end, float midY, bool compact)
+	private static void DrawButtons(AppWindow window, Vector2 end, float midY, bool compact, bool minimizeMode)
 	{
 		float globalScale = ImGuiHelpers.GlobalScale;
 		float num = 16f * globalScale;
@@ -115,7 +117,9 @@ internal static class HeaderBar
 			window.IsOpen = false;
 		}
 		ImGui.SetCursorScreenPos(new Vector2(end.X - num - num2 - num3, y));
-		if (Gw.IconButton(compact ? restoreGlyph : minimizeGlyph, ButtonStyle.Plain, ButtonSize.Regular, compact ? Loc.T(L.Shell.Restore) : Loc.T(L.Shell.Minimize)))
+		string glyph = (compact ? restoreGlyph : (minimizeMode ? minimizeChipGlyph : minimizeGlyph));
+		string tooltip = (compact ? Loc.T(L.Shell.Restore) : (minimizeMode ? Loc.T(L.Shell.Minimize) : Loc.T(L.Shell.Collapse)));
+		if (Gw.IconButton(glyph, ButtonStyle.Plain, ButtonSize.Regular, tooltip))
 		{
 			window.ToggleCompact();
 		}

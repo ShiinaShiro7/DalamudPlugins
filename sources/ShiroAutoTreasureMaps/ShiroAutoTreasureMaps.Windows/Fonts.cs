@@ -313,6 +313,7 @@ internal static class Fonts
 		}
 		GameGlyphs.SeedBaked(array);
 		GameGlyphs.SeedBaked(array2);
+		GlyphRanges.MarkText(array3, DefaultGlyphs.ExtraChars);
 		GlyphRanges.MarkRanges(array3, Loc.Current.ExtraGlyphRanges);
 		GlyphRanges.MarkRanges(array3, Loc.CatalogGlyphRanges);
 		bakedGameGlyphs = GameGlyphs.Version;

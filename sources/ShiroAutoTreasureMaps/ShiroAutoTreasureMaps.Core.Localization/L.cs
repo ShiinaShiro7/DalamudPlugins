@@ -124,7 +124,9 @@ internal static class L
 
 		public static readonly LocString StatusIdle = new LocString("shell.status.idle", "Idle");
 
-		public static readonly LocString Minimize = new LocString("shell.minimize", "Minimize to the title strip");
+		public static readonly LocString Collapse = new LocString("shell.collapse", "Collapse to the title strip");
+
+		public static readonly LocString Minimize = new LocString("shell.minimize", "Minimize");
 
 		public static readonly LocString Restore = new LocString("shell.restore", "Restore the window");
 
@@ -577,6 +579,14 @@ internal static class L
 
 		public static readonly LocPlural Changes = new LocPlural("changelog.changes", "{0} change", "{0} changes");
 
+		public static readonly LocString[] Release1670 = new LocString[4]
+		{
+			new LocString("changelog.r1670.1", "Added an optional mini-strip minimize mode"),
+			new LocString("changelog.r1670.2", "Changed the window title and About page name to SATM"),
+			new LocString("changelog.r1670.3", "Added missing glyphs used by the work log and punchline"),
+			new LocString("changelog.r1670.4", "Updated the About page GitHub link to the current source repository")
+		};
+
 		public static readonly LocString[] Release1661 = new LocString[2]
 		{
 			new LocString("changelog.r1661.1", "Fixed BossMod Reborn not engaging in the first fight after starting a run"),
@@ -830,6 +840,10 @@ internal static class L
 		public static readonly LocString DragAnywhere = new LocString("settings.general.dragAnywhere", "Drag from anywhere");
 
 		public static readonly LocString DragAnywhereHelp = new LocString("settings.general.dragAnywhereHelp", "Move the window by dragging anywhere inside it. When off, only the top bar moves it.");
+
+		public static readonly LocString MinimizeInsteadOfCollapse = new LocString("settings.general.minimizeInsteadOfCollapse", "Minimize instead of collapsing");
+
+		public static readonly LocString MinimizeInsteadOfCollapseHelp = new LocString("settings.general.minimizeInsteadOfCollapseHelp", "The collapse button shrinks the window to a small strip with only the icon and buttons, instead of a full-width title bar.");
 
 		public static readonly LocString GeneralBehavior = new LocString("settings.general.behavior", "Behavior");
 

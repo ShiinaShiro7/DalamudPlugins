@@ -32,6 +32,8 @@ public sealed class Configuration : IPluginConfiguration
 
 	public bool DragWindowFromAnywhere { get; set; }
 
+	public bool MinimizeInsteadOfCollapse { get; set; }
+
 	public string Language { get; set; } = "";
 
 	public string Theme { get; set; } = "grindless";

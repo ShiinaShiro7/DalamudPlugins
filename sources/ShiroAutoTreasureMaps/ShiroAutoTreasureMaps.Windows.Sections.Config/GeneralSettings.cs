@@ -155,6 +155,12 @@ internal static class GeneralSettings
 				configuration.DragWindowFromAnywhere = value2;
 				configuration.SaveDebounced();
 			}
+			bool value3 = configuration.MinimizeInsteadOfCollapse;
+			if (SettingsControls.ToggleRow(Loc.T(L.Settings.MinimizeInsteadOfCollapse), Loc.T(L.Settings.MinimizeInsteadOfCollapseHelp), "##atm_general_minimizecollapse", ref value3))
+			{
+				configuration.MinimizeInsteadOfCollapse = value3;
+				configuration.SaveDebounced();
+			}
 		}
 		Gw.EndSection();
 	}

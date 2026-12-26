@@ -38,14 +38,14 @@ internal sealed class AboutPage
 	private static readonly CommunityLink[] communityLinks = new CommunityLink[2]
 	{
 		new CommunityLink("##atm_about_discord", FontAwesomeIcon.Comments, L.About.DiscordTitle, L.About.DiscordBody, "https://discord.gg/hppkAvdBEE"),
-		new CommunityLink("##atm_about_github", FontAwesomeIcon.CodeBranch, L.About.GitHubTitle, L.About.GitHubBody, "https://github.com/XeldarAlz/FFXIV-ShiroAutoTreasureMaps")
+		new CommunityLink("##atm_about_github", FontAwesomeIcon.CodeBranch, L.About.GitHubTitle, L.About.GitHubBody, RepoUrl)
 	};
 
-	private const string Name = "Auto Treasure Maps";
+	private const string Name = "SATM";
 
 	private const string Author = "XeldarAlz,ShiinaShiro7";
 
-	private const string RepoUrl = "https://github.com/XeldarAlz/FFXIV-ShiroAutoTreasureMaps";
+	private const string RepoUrl = "https://github.com/ShiinaShiro7/DalamudPlugins/tree/main/sources/ShiroAutoTreasureMaps";
 
 	private const string DiscordUrl = "https://discord.gg/hppkAvdBEE";
 
@@ -349,7 +349,7 @@ internal sealed class AboutPage
 		float x;
 		using (Fonts.PushTitle())
 		{
-			x = TextDraw.Measure("Auto Treasure Maps").X;
+			x = TextDraw.Measure(Name).X;
 		}
 		x = MathF.Max(x, TextDraw.Measure(Punchline).X);
 		using (Fonts.PushCaption())
@@ -375,7 +375,7 @@ internal sealed class AboutPage
 		}
 		float num4 = num + 6f * globalScale + num2 + 6f * globalScale + num3;
 		float num5 = top + (height - num4) * 0.5f;
-		DrawShimmerTitle("Auto Treasure Maps", new Vector2(x, num5), width);
+		DrawShimmerTitle(Name, new Vector2(x, num5), width);
 		num5 += num + 6f * globalScale;
 		if (punchline.Length > 0)
 		{

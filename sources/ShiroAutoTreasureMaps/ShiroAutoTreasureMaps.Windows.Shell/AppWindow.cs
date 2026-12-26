@@ -31,6 +31,10 @@ public sealed class AppWindow : Window, IDisposable
 
 	private const float GripInset = 4f;
 
+	private const float HeaderHeight = 52f;
+
+	private const float MinimizedWidth = 164f;
+
 	private const float MinimumBodyHeight = 260f;
 
 	private const ImGuiWindowFlags BaseFlags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoCollapse;
@@ -41,7 +45,7 @@ public sealed class AppWindow : Window, IDisposable
 
 	private static readonly WindowSizeConstraints CompactConstraints = new WindowSizeConstraints
 	{
-		MinimumSize = new Vector2(136f, 52f),
+		MinimumSize = new Vector2(136f, HeaderHeight),
 		MaximumSize = Unbounded
 	};
 
@@ -85,6 +89,14 @@ public sealed class AppWindow : Window, IDisposable
 
 	private Vector2 expandedSize = DefaultSize;
 
+	private Vector2 posStashPx;
+
+	private Vector2 sizeStashPx;
+
+	private bool minAnchored;
+
+	private float minAnchorRightPx;
+
 	private IDisposable? chrome;
 
 	private IDisposable? bodyFont;
@@ -94,7 +106,7 @@ public sealed class AppWindow : Window, IDisposable
 	public bool Compact => compact;
 
 	public AppWindow(Plugin plugin)
-		: base("Auto Treasure Maps###ShiroAutoTreasureMapsMain", ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoCollapse)
+		: base("SATM###ShiroAutoTreasureMapsMain", ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoCollapse)
 	{
 		this.plugin = plugin;
 		Size = DefaultSize;
@@ -163,6 +175,8 @@ public sealed class AppWindow : Window, IDisposable
 		bodyFont = Fonts.PushBody();
 		chrome = Styling.PushChrome(Vector2.Zero);
 		AdvanceCollapse();
+		float globalScale = ImGuiHelpers.GlobalScale;
+		Position = null;
 		bool flag = sizeDriven;
 		sizeDriven = compact || collapse > 0f;
 		Flags = (sizeDriven ? (ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoScrollWithMouse) : (ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoCollapse));
@@ -173,9 +187,34 @@ public sealed class AppWindow : Window, IDisposable
 		}
 		if (sizeDriven)
 		{
-			float y = expandedSize.Y + (52f - expandedSize.Y) * collapse;
-			Size = new Vector2(expandedSize.X, y);
+			bool minimize = plugin.Configuration.MinimizeInsteadOfCollapse;
+			float targetW = (minimize ? MinimizedWidth : expandedSize.X);
+			float w = expandedSize.X + (targetW - expandedSize.X) * collapse;
+			float h = expandedSize.Y + (HeaderHeight - expandedSize.Y) * collapse;
+			float wPx = MathF.Round(w * globalScale);
+			Size = new Vector2(wPx / globalScale, h);
 			SizeCondition = ImGuiCond.Always;
+			bool animating = collapse is > 0.0001f and < 0.9999f;
+			if (minimize && animating)
+			{
+				if (!minAnchored)
+				{
+					minAnchored = true;
+					minAnchorRightPx = posStashPx.X + sizeStashPx.X;
+				}
+				Position = new Vector2(MathF.Round(minAnchorRightPx - wPx), posStashPx.Y);
+				PositionCondition = ImGuiCond.Always;
+			}
+			else if (minimize && collapse >= 0.9999f && minAnchored)
+			{
+				Position = new Vector2(MathF.Round(minAnchorRightPx - wPx), posStashPx.Y);
+				PositionCondition = ImGuiCond.Always;
+				minAnchored = false;
+			}
+			else
+			{
+				minAnchored = false;
+			}
 		}
 		else if (flag)
 		{
@@ -220,8 +259,10 @@ public sealed class AppWindow : Window, IDisposable
 		{
 			plugin.GlassworkHost.DrawWindowBackground(14f, Themes.GlassAmount, Themes.IsLight);
 		}
+		posStashPx = ImGui.GetWindowPos();
+		sizeStashPx = ImGui.GetWindowSize();
 		float globalScale = ImGuiHelpers.GlobalScale;
-		float num = 52f * globalScale;
+		float num = HeaderHeight * globalScale;
 		Vector2 windowSize = ImGui.GetWindowSize();
 		if (HeaderBar.HandleDrag(ImGui.GetWindowPos(), windowSize.X, num))
 		{
