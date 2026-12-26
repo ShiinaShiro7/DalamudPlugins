@@ -35,7 +35,7 @@ internal sealed class AutoGoto(uint territoryId, Vector3 destination, float arri
 		{
 			return Loc.T(L.Goto.StopRunFirst);
 		}
-		if (!ExternalPlugins.IsInstalled(ExternalPlugin.Vnavmesh))
+		if (!ExternalPlugins.IsInstalled(ExternalPlugin.Navex))
 		{
 			return Loc.T(L.Goto.NeedsPlugins);
 		}

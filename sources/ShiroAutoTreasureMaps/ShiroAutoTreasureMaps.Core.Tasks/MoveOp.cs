@@ -38,7 +38,7 @@ internal sealed class MoveOp(Func<MoveOp, Task> body) : AutoTask
 
 	public Exception? Fault { get; private set; }
 
-	private static NavmeshIPC Navmesh => NavmeshIPC.Instance;
+	private static NavexIPC Navex => NavexIPC.Instance;
 
 	private static IPlayerCharacter? Player => ECommons.DalamudServices.Svc.Objects.LocalPlayer;
 
@@ -64,40 +64,25 @@ internal sealed class MoveOp(Func<MoveOp, Task> body) : AutoTask
 
 	public async Task DiveInZone(Vector3 destination, float tolerance, Func<bool>? stopCondition)
 	{
-		NavmeshIPC navmesh = NavmeshIPC.Instance;
-		IPlayerCharacter localPlayer = ECommons.DalamudServices.Svc.Objects.LocalPlayer;
-		Task<List<Vector3>> pending = ((localPlayer != null) ? NavmeshPathfindIPC.Instance.Pathfind(localPlayer.Position, destination, fly: true) : null);
-		if (pending == null)
+		NavexIPC navex = NavexIPC.Instance;
+		using (new OnDispose(StopOwnedPath))
 		{
-			throw new InvalidOperationException("the pathfinder did not take the route request");
-		}
-		await WaitUntil(() => pending.IsCompleted, "DiveRoute");
-		if (pending.IsCompletedSuccessfully)
-		{
-			List<Vector3> result = pending.Result;
-			if (result != null && result.Count > 0)
+			ErrorIf(!navex.PathfindAndMoveHybrid(destination, tolerance), $"Could not start hybrid pathfinding to {destination}");
+			Status = $"Moving to {destination}";
+			await NextFrame();
+			await WaitWhile(() =>
 			{
-				using (new OnDispose(StopOwnedPath))
+				if (!AutoCommon.WithinReach(destination, tolerance))
 				{
-					navmesh.MoveAlong(result, fly: true);
-					await NextFrame();
-					await WaitWhile(() =>
+					Func<bool>? func = stopCondition;
+					if (func == null || !func())
 					{
-						if (!AutoCommon.WithinReach(destination, tolerance))
-						{
-							Func<bool>? func = stopCondition;
-							if (func == null || !func())
-							{
-								return navmesh.IsRunning();
-							}
-						}
-						return false;
-					}, "Dive");
+						return navex.IsBusy();
+					}
 				}
-				return;
-			}
+				return false;
+			}, "Dive");
 		}
-		throw new InvalidOperationException("the pathfinder has no route through the water");
 	}
 
 	public Task Teleport(uint territoryId, Vector3 destination, bool allowSameZoneTeleport)
@@ -123,7 +108,7 @@ internal sealed class MoveOp(Func<MoveOp, Task> body) : AutoTask
 	private async Task Navigate(Vector3 destination, MovementConfig config, Func<bool>? stopCondition)
 	{
 		await WaitUntil(() => IPlayerCharacterExtensions.get_Available(Player), "WaitingForPlayer");
-		float tolerance = Math.Max(config.Tolerance.GetValueOrDefault(), Navmesh.Tolerance());
+		float tolerance = Math.Max(config.Tolerance.GetValueOrDefault(), Navex.Tolerance());
 		if (Player.WithinRange(destination, tolerance))
 		{
 			return;
@@ -132,16 +117,16 @@ internal sealed class MoveOp(Func<MoveOp, Task> body) : AutoTask
 		{
 			await Mount();
 		}
-		Status = "Waiting for Navmesh";
-		await WaitUntil(() => Navmesh.IsReady() || Navmesh.BuildProgress() >= 0f, "WaitingForNavmesh");
-		await WaitWhile(() => Navmesh.BuildProgress() >= 0f, "BuildingNavmesh");
-		ErrorIf(!Navmesh.IsReady(), $"Could not load the navmesh for territory {ECommons.DalamudServices.Svc.ClientState.TerritoryType}");
-		await WaitWhile(Navmesh.IsPathfinding, "WaitingForPathfinding");
+		Status = "Waiting for Navex";
+		await WaitUntil(() => Navex.IsReady() || Navex.BuildProgress() >= 0f, "WaitingForNavex");
+		await WaitWhile(() => Navex.BuildProgress() >= 0f, "BuildingNavex");
+		ErrorIf(!Navex.IsReady(), $"Could not load Navex navigation data for territory {ECommons.DalamudServices.Svc.ClientState.TerritoryType}");
+		await WaitWhile(Navex.IsPathfinding, "WaitingForPathfinding");
 		CancelToken.ThrowIfCancellationRequested();
 		using (new OnDispose(StopOwnedPath))
 		{
 			bool fly = IPlayerCharacterExtensions.get_InFlight(Player) || (config.Movement.HasFlag(MovementOptions.Fly) && Control.CanFly);
-			ErrorIf(!Navmesh.PathfindAndMoveCloseTo(destination, fly, config.Tolerance ?? 3f), $"Could not start pathfinding to {destination}");
+			ErrorIf(!Navex.PathfindAndMoveCloseTo(destination, fly, config.Tolerance ?? 3f), $"Could not start pathfinding to {destination}");
 			Status = $"Moving to {destination}";
 			await NextFrame();
 			await WaitWhile(() =>
@@ -151,7 +136,7 @@ internal sealed class MoveOp(Func<MoveOp, Task> body) : AutoTask
 					Func<bool>? func = stopCondition;
 					if (func == null || !func())
 					{
-						return Navmesh.IsBusy();
+						return Navex.IsBusy();
 					}
 				}
 				return false;
@@ -339,7 +324,7 @@ internal sealed class MoveOp(Func<MoveOp, Task> body) : AutoTask
 		}
 		if (IPlayerCharacterExtensions.get_InFlight(Player))
 		{
-			Vector3? vector = Navmesh.NearestPointReachable(Player.Position);
+			Vector3? vector = Navex.NearestPointReachable(Player.Position, 5f, 300f);
 			if (vector.HasValue)
 			{
 				Vector3 valueOrDefault = vector.GetValueOrDefault();
@@ -373,17 +358,17 @@ internal sealed class MoveOp(Func<MoveOp, Task> body) : AutoTask
 	private async Task StopPathfinding()
 	{
 		CancelToken.ThrowIfCancellationRequested();
-		Navmesh.Stop();
-		if (Navmesh.IsPathfinding())
+		Navex.Stop();
+		if (Navex.IsPathfinding())
 		{
-			await WaitWhile(Navmesh.IsPathfinding, "StopPathfinding");
-			Navmesh.Stop();
+			await WaitWhile(Navex.IsPathfinding, "StopPathfinding");
+			Navex.Stop();
 		}
 	}
 
 	private static void StopOwnedPath()
 	{
-		NavmeshIPC.Instance.Stop();
+		NavexIPC.Instance.Stop();
 	}
 
 	private static bool AddonReady(string addonName)

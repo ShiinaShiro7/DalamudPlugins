@@ -133,7 +133,6 @@
   "run.chat.knockedOutTwice": "Lauf beendet: in einem Lauf zweimal kampfunfähig geworden.",
   "run.chat.refused": "Lauf beendet: die Karte wurde abgelehnt, aus dem oben genannten Grund.",
   "run.chat.supplyFailed": "Lauf beendet: die nächste Karte konnte nicht bereitgestellt werden.",
-  "run.chat.navmeshInput": "Das Wegfindungs-Plugin hat \"Cancel current path on player movement input\" eingeschaltet, daher stoppt jede Bewegungstaste, die du drückst, die Reise des Laufs. Schalte die Option in seinen Einstellungen aus, damit die Läufe reibungslos laufen.",
   "run.end.stopped": "Angehalten",
   "run.end.outOfMaps": "Keine Karten mehr",
   "run.end.mapLimit": "Kartenlimit",
@@ -214,7 +213,7 @@
   "plugins.installing": "Installiert…",
   "plugins.repoHint": "Repo: {0}\nLinksklick öffnet die Repo-URL · Rechtsklick kopiert sie",
   "plugins.footer": "Installieren fügt das Quell-Repository des Plugins zu Dalamud hinzu und startet eine Installation. Wenn die Ein-Klick-Installation fehlschlägt (URL-Änderung, Netzwerk), klicke mit rechts auf einen Plugin-Namen, kopiere die Repo-URL und füge sie manuell über /xlsettings -> Experimental -> Custom Plugin Repositories hinzu.",
-  "plugins.purpose.vnavmesh": "Wegfindung, Fliegen und Bewegung zu jeder Grabungsstelle.",
+  "plugins.purpose.navex": "Hybride Wegfindung, Fliegen, Tauchen und Bewegung zu jeder Grabungsstelle.",
   "plugins.purpose.bossMod": "Bewegung, Positionierung und Bossmodul-Ausweichen während Kämpfen; die Zielauswahl übernimmt dieses Plugin.",
   "plugins.purpose.rotationSolver": "Schadensrotation im Henched-Modus gegen das von diesem Plugin gewählte Ziel.",
   "log.title": "Konsole",
@@ -846,5 +845,6 @@
   "dungeon.lure.auto.name": "Nach Beute herausfordern",
   "dungeon.lure.auto.detail": "Nimmt die erste Herausforderung an und wägt jede weitere nach ihrer Karte ab, denn die aufgedeckte Karte ist die nächste, auf die getippt wird; gespielt wird auf den höchsten Durchschnitt. Enthält die Truhe seltene Beute, die die Aufräumung behält, wird der Schatz stattdessen genommen, wie er ist. Getippt wird nach der Karte: 1 bis 4 höher, 6 bis 9 niedriger.",
   "dungeon.lure.custom.name": "Benutzerdefinierte Auswahl",
-  "dungeon.lure.custom.detail": "Verwendet den High/Low-Solver, wenn die Truhe eine Figmental Weapon Coffer oder eine Timeworn Thief's Map enthält; sonst wird die Truhe sofort geöffnet."
+  "dungeon.lure.custom.detail": "Verwendet den High/Low-Solver, wenn die Truhe eine Figmental Weapon Coffer oder eine Timeworn Thief's Map enthält; sonst wird die Truhe sofort geöffnet.",
+  "run.chat.navexInput": "In Navex ist \"Cancel current path on player movement input\" eingeschaltet, daher stoppt jede Bewegungstaste die Reise des Laufs. Schalte die Option in den Navex-Einstellungen aus, damit die Läufe reibungslos laufen."
 }

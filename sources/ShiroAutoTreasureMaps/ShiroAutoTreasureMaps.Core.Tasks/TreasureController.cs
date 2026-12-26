@@ -254,7 +254,7 @@ internal sealed class TreasureController
 		session = newSession;
 		runTaskFactory = taskFactory;
 		Diag($"Run starting: {plan}, job {newSession.JobAbbreviation}.");
-		NavmeshSettings.WarnIfInputCancelsMovement();
+		NavexSettings.WarnIfInputCancelsMovement();
 		StartRun(newSession);
 	}
 
@@ -308,7 +308,7 @@ internal sealed class TreasureController
 	{
 		CombatAutomation.Exit("run");
 		BossModIPC.Instance.ReleaseMovement();
-		NavmeshIPC.Instance.Stop();
+		NavexIPC.Instance.Stop();
 	}
 
 	public void Pause(PauseReason reason)

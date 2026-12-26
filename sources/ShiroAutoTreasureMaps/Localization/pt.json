@@ -133,7 +133,6 @@
   "run.chat.knockedOutTwice": "Sessão encerrada: nocauteado duas vezes na mesma sessão.",
   "run.chat.refused": "Sessão encerrada: o mapa foi recusado pelo motivo acima.",
   "run.chat.supplyFailed": "Sessão encerrada: não foi possível preparar o próximo mapa.",
-  "run.chat.navmeshInput": "O plugin de busca de rotas está com \"Cancel current path on player movement input\" ativado, então qualquer tecla de movimento que você pressionar para a viagem da sessão. Desative isso nas configurações dele para sessões tranquilas.",
   "run.end.stopped": "Parada",
   "run.end.outOfMaps": "Sem mapas",
   "run.end.mapLimit": "Limite de mapas",
@@ -214,7 +213,7 @@
   "plugins.installing": "Instalando…",
   "plugins.repoHint": "Repositório: {0}\nClique esquerdo para abrir a URL · clique direito para copiar",
   "plugins.footer": "Instalar adiciona o repositório do plugin ao Dalamud e enfileira uma instalação. Se a instalação com um clique falhar (URL alterada, rede), clique com o botão direito no nome do plugin para copiar a URL do repositório e adicione manualmente em /xlsettings -> Experimental -> Custom Plugin Repositories.",
-  "plugins.purpose.vnavmesh": "Busca de rotas, voo e movimento até cada ponto de escavação.",
+  "plugins.purpose.navex": "Busca híbrida de rotas, voo, mergulho e movimento até cada ponto de escavação.",
   "plugins.purpose.bossMod": "Movimento, posicionamento e esquiva de módulos de chefe durante combates; a seleção de alvos é controlada por este plugin.",
   "plugins.purpose.rotationSolver": "Rotação de dano em modo Henched contra o alvo escolhido por este plugin.",
   "log.title": "Console",
@@ -846,5 +845,6 @@
   "dungeon.lure.auto.name": "Desafiar conforme o saque",
   "dungeon.lure.auto.detail": "Aceita o primeiro desafio e avalia cada seguinte pela carta, já que a carta virada é a próxima a ser adivinhada, jogando pela maior média. Se o baú tem saque raro que a limpeza mantém, leva o tesouro como está em vez de desafiar. Cada escolha segue a carta: 1 a 4 maior, 6 a 9 menor.",
   "dungeon.lure.custom.name": "Escolha personalizada",
-  "dungeon.lure.custom.detail": "Usa o solucionador de maior/menor quando o baú contém um Figmental Weapon Coffer ou um Timeworn Thief's Map; caso contrário, abre o baú imediatamente."
+  "dungeon.lure.custom.detail": "Usa o solucionador de maior/menor quando o baú contém um Figmental Weapon Coffer ou um Timeworn Thief's Map; caso contrário, abre o baú imediatamente.",
+  "run.chat.navexInput": "O Navex está com \"Cancel current path on player movement input\" ativado, então qualquer tecla de movimento que você pressionar para a viagem da sessão. Desative isso nas configurações do Navex para sessões tranquilas."
 }

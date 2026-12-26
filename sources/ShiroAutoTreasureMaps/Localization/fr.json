@@ -133,7 +133,6 @@
   "run.chat.knockedOutTwice": "Session terminée : K.O. deux fois dans la même session.",
   "run.chat.refused": "Session terminée : la carte a été refusée, pour la raison ci-dessus.",
   "run.chat.supplyFailed": "Session terminée : la carte suivante n'a pas pu être préparée.",
-  "run.chat.navmeshInput": "Le plugin de recherche de chemin a activé \"Cancel current path on player movement input\" : la moindre touche de déplacement que vous pressez arrête le trajet de la session. Désactivez cette option dans ses réglages pour des sessions fluides.",
   "run.end.stopped": "Arrêtée",
   "run.end.outOfMaps": "Plus de cartes",
   "run.end.mapLimit": "Limite de cartes",
@@ -214,7 +213,7 @@
   "plugins.installing": "Installation…",
   "plugins.repoHint": "Dépôt : {0}\nClic gauche pour ouvrir l'URL du dépôt · clic droit pour la copier",
   "plugins.footer": "Installer ajoute le dépôt source du plugin à Dalamud et lance une installation. Si l'installation en un clic échoue (URL modifiée, réseau), faites un clic droit sur le nom du plugin pour copier l'URL du dépôt et ajoutez-la manuellement via /xlsettings -> Experimental -> Custom Plugin Repositories.",
-  "plugins.purpose.vnavmesh": "Recherche de chemin, vol et déplacement vers chaque lieu de fouille.",
+  "plugins.purpose.navex": "Recherche de chemin hybride, vol, plongée et déplacement vers chaque lieu de fouille.",
   "plugins.purpose.bossMod": "Déplacement, positionnement et évitement des mécaniques de boss pendant les combats ; la sélection des cibles est contrôlée par ce plugin.",
   "plugins.purpose.rotationSolver": "Rotation de dégâts en mode Henched contre la cible choisie par ce plugin.",
   "log.title": "Console",
@@ -846,5 +845,6 @@
   "dungeon.lure.auto.name": "Relever selon le butin",
   "dungeon.lure.auto.detail": "Relève le premier défi, puis juge chaque suivant sur sa carte, car la carte retournée devient la suivante, en jouant pour la meilleure moyenne. Si le coffre contient un butin rare gardé par le nettoyage, le trésor est pris tel quel au lieu de relever le défi. Chaque choix suit la carte : 1 à 4 plus haut, 6 à 9 plus bas.",
   "dungeon.lure.custom.name": "Choix personnalisé",
-  "dungeon.lure.custom.detail": "Utilise le solveur de plus/plus bas lorsque le coffre contient un Figmental Weapon Coffer ou une Timeworn Thief's Map ; sinon, il l'ouvre aussitôt."
+  "dungeon.lure.custom.detail": "Utilise le solveur de plus/plus bas lorsque le coffre contient un Figmental Weapon Coffer ou une Timeworn Thief's Map ; sinon, il l'ouvre aussitôt.",
+  "run.chat.navexInput": "Navex a activé \"Cancel current path on player movement input\" : la moindre touche de déplacement arrête le trajet de la session. Désactivez cette option dans les réglages de Navex pour des sessions fluides."
 }

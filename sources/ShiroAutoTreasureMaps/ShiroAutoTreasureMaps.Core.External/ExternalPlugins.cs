@@ -9,14 +9,14 @@ public static class ExternalPlugins
 {
 	private static readonly ExternalPlugin[] all = new ExternalPlugin[3]
 	{
-		ExternalPlugin.Vnavmesh,
+		ExternalPlugin.Navex,
 		ExternalPlugin.BossMod,
 		ExternalPlugin.RotationSolver
 	};
 
 	public static readonly IReadOnlyDictionary<ExternalPlugin, ExternalPluginInfo> Catalog = new Dictionary<ExternalPlugin, ExternalPluginInfo>
 	{
-		[ExternalPlugin.Vnavmesh] = new ExternalPluginInfo("vnavmesh", "vnavmesh", "https://puni.sh/api/repository/veyn", "Pathfinding, flying, and movement to each dig spot.", Required: true),
+		[ExternalPlugin.Navex] = new ExternalPluginInfo("Navex", "Navex", "https://plugins.atmoomen.top/pluginmaster.json", "Hybrid pathfinding, flying, diving, and movement to each dig spot.", Required: true),
 		[ExternalPlugin.BossMod] = new ExternalPluginInfo("BossModReborn", "BossMod Reborn", "https://raw.githubusercontent.com/FFXIV-CombatReborn/CombatRebornRepo/main/pluginmaster.json", "Movement, positioning, and boss-module avoidance during fights; targeting is controlled by this plugin.", Required: true),
 		[ExternalPlugin.RotationSolver] = new ExternalPluginInfo("RotationSolver", "Rotation Solver Reborn", "https://raw.githubusercontent.com/FFXIV-CombatReborn/CombatRebornRepo/main/pluginmaster.json", "Damage rotation in Henched mode against the target chosen by this plugin.", Required: true)
 	};

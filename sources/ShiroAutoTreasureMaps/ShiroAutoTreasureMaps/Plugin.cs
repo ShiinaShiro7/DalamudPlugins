@@ -48,8 +48,6 @@ public sealed class Plugin : IDalamudPlugin, IDisposable
 
 	private const string DungeonSubcommand = "dungeon";
 
-	private const string NavmeshIpcProviderMarker = "Navmesh.IPCProvider";
-
 	private readonly DutyWatcher dutyWatcher;
 
 	private readonly GmAlertWatcher gmAlertWatcher;
@@ -71,6 +69,9 @@ public sealed class Plugin : IDalamudPlugin, IDisposable
 
 	[PluginService]
 	internal static ICommandManager CommandManager { get; private set; }
+
+	[PluginService]
+	internal static IGameInteropProvider GameInteropProvider { get; private set; }
 
 	internal static Plugin Instance { get; private set; }
 
@@ -101,7 +102,6 @@ public sealed class Plugin : IDalamudPlugin, IDisposable
 		Instance = this;
 		ECommonsMain.Init(PluginInterface, this);
 		CLibMain.Init(PluginInterface, this, CLibModule.Automation);
-		TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
 		Configuration = (PluginInterface.GetPluginConfig() as Configuration) ?? ShiroAutoTreasureMaps.Configuration.CreateFresh();
 		if (Configuration.Migrate())
 		{
@@ -157,8 +157,8 @@ public sealed class Plugin : IDalamudPlugin, IDisposable
 	public void Dispose()
 	{
 		Controller.Stop();
+		DirectMovement.Dispose();
 		MarketHooks.DisposeShared();
-		TaskScheduler.UnobservedTaskException -= OnUnobservedTaskException;
 		PluginInterface.UiBuilder.Draw -= OnDraw;
 		PluginInterface.UiBuilder.OpenConfigUi -= ToggleConfigUi;
 		PluginInterface.UiBuilder.OpenMainUi -= ToggleMainUi;
@@ -419,15 +419,6 @@ public sealed class Plugin : IDalamudPlugin, IDisposable
 			return true;
 		}
 		return false;
-	}
-
-	private static void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs eventArgs)
-	{
-		if (!eventArgs.Observed && eventArgs.Exception.ToString().Contains("Navmesh.IPCProvider", StringComparison.Ordinal))
-		{
-			eventArgs.SetObserved();
-			RunLog.Debug("Observed a navmesh IPC task fault: " + eventArgs.Exception.GetBaseException().Message, "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Plugin.cs");
-		}
 	}
 
 	private void InitializeLocalization()

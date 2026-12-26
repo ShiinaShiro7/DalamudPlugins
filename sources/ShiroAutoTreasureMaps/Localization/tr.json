@@ -133,7 +133,6 @@
   "run.chat.knockedOutTwice": "Oturum bitti: bir oturumda iki kez bayıldınız.",
   "run.chat.refused": "Oturum bitti: harita yukarıdaki nedenle reddedildi.",
   "run.chat.supplyFailed": "Oturum bitti: sıradaki harita hazırlanamadı.",
-  "run.chat.navmeshInput": "Yol bulma eklentisinde \"Cancel current path on player movement input\" açık; bu yüzden bastığınız her hareket tuşu oturumun yolculuğunu durdurur. Sorunsuz oturumlar için eklentinin ayarlarından kapatın.",
   "run.end.stopped": "Durduruldu",
   "run.end.outOfMaps": "Harita kalmadı",
   "run.end.mapLimit": "Harita sınırı",
@@ -214,7 +213,7 @@
   "plugins.installing": "Kuruluyor…",
   "plugins.repoHint": "Depo: {0}\nSol tık depo adresini açar · sağ tık kopyalar",
   "plugins.footer": "Kur, eklentinin kaynak deposunu Dalamud'a ekler ve kurulumu sıraya alır. Tek tıkla kurulum başarısız olursa (adres değişikliği, ağ), eklenti adına sağ tıklayıp depo adresini kopyalayın ve /xlsettings -> Experimental -> Custom Plugin Repositories üzerinden elle ekleyin.",
-  "plugins.purpose.vnavmesh": "Her kazı noktasına yol bulma, uçuş ve hareket.",
+  "plugins.purpose.navex": "Karma yol bulma, uçuş, dalış ve her kazı noktasına hareket.",
   "plugins.purpose.bossMod": "Savaş sırasında hareket, konumlanma ve boss modülü kaçınması; hedef seçimini bu eklenti kontrol eder.",
   "plugins.purpose.rotationSolver": "Bu eklentinin seçtiği hedefe karşı Henched modunda hasar rotasyonu.",
   "log.title": "Konsol",
@@ -846,5 +845,6 @@
   "dungeon.lure.auto.name": "Ganimete göre meydan oku",
   "dungeon.lure.auto.detail": "İlk meydan okumayı alır, sonrakileri kartına göre tartar, çünkü açılan kart tahmin edilecek bir sonraki karttır; en yüksek ortalamaya oynar. Sandıkta temizliğin sakladığı nadir ganimet varsa meydan okumak yerine hazineyi olduğu gibi alır. Tahmin karta göre yapılır: 1-4 büyük, 6-9 küçük.",
   "dungeon.lure.custom.name": "Özel seçim",
-  "dungeon.lure.custom.detail": "Sandıkta Figmental Weapon Coffer veya Timeworn Thief's Map varsa yüksek/düşük çözücüsünü kullanır; yoksa sandığı hemen açar."
+  "dungeon.lure.custom.detail": "Sandıkta Figmental Weapon Coffer veya Timeworn Thief's Map varsa yüksek/düşük çözücüsünü kullanır; yoksa sandığı hemen açar.",
+  "run.chat.navexInput": "Navex'te \"Cancel current path on player movement input\" açık; bu yüzden bastığınız her hareket tuşu oturumun yolculuğunu durdurur. Sorunsuz oturumlar için Navex ayarlarından kapatın."
 }

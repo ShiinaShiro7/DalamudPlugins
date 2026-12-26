@@ -52,7 +52,7 @@ internal static class StuckDetector
 		{
 			return false;
 		}
-		NavmeshIPC instance = NavmeshIPC.Instance;
+		NavexIPC instance = NavexIPC.Instance;
 		if (!instance.IsReady())
 		{
 			return false;
@@ -102,7 +102,7 @@ internal static class StuckDetector
 			}
 			long tickCount = Environment.TickCount64;
 			Vector3 position = localPlayer.Position;
-			if (!anchor.HasValue || Vector3.Distance(anchor.Value, position) > 1.5f || NavmeshIPC.Instance.IsBusy() || IsPositionFrozenLegit())
+			if (!anchor.HasValue || Vector3.Distance(anchor.Value, position) > 1.5f || NavexIPC.Instance.IsBusy() || IsPositionFrozenLegit())
 			{
 				anchor = position;
 				idleSinceMs = tickCount;

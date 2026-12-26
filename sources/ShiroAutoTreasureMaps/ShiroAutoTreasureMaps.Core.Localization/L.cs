@@ -342,7 +342,7 @@ internal static class L
 
 		public static readonly LocString ChatSupplyFailed = new LocString("run.chat.supplyFailed", "Run over: the next map could not be readied.");
 
-		public static readonly LocString ChatNavmeshInput = new LocString("run.chat.navmeshInput", "The pathfinder has \"Cancel current path on player movement input\" turned on, so any movement key you press stops the run's travel. Turn it off in the pathfinder's settings for smooth runs.");
+		public static readonly LocString ChatNavexInput = new LocString("run.chat.navexInput", "Navex has \"Cancel current path on player movement input\" turned on, so any movement key you press stops the run's travel. Turn it off in Navex's settings for smooth runs.");
 
 		public static readonly LocString EndStopped = new LocString("run.end.stopped", "Stopped");
 
@@ -482,7 +482,7 @@ internal static class L
 
 		public static readonly LocString Footer = new LocString("plugins.footer", "Install adds the plugin's source repository to Dalamud and queues an install. If one-click install fails (URL drift, network), right-click a plugin name to copy its repo URL and add it manually via /xlsettings -> Experimental -> Custom Plugin Repositories.");
 
-		public static readonly LocString PurposeVnavmesh = new LocString("plugins.purpose.vnavmesh", "Pathfinding, flying, and movement to each dig spot.");
+		public static readonly LocString PurposeNavex = new LocString("plugins.purpose.navex", "Hybrid pathfinding, flying, diving, and movement to each dig spot.");
 
 		public static readonly LocString PurposeBossMod = new LocString("plugins.purpose.bossMod", "Movement, positioning, and boss-module avoidance during fights; targeting is controlled by this plugin.");
 
@@ -576,6 +576,12 @@ internal static class L
 		public static readonly LocString New = new LocString("changelog.new", "New");
 
 		public static readonly LocPlural Changes = new LocPlural("changelog.changes", "{0} change", "{0} changes");
+
+		public static readonly LocString[] Release1660 = new LocString[2]
+		{
+			new LocString("changelog.r1660.1", "Pathfinding now uses Navex instead of vnavmesh or vnavmesh CN. Install and enable Navex before running; vnavmesh can be removed"),
+			new LocString("changelog.r1660.2", "Travel now uses Navex's hybrid navigation across ground, flight and diving, while treasure dungeon gate and starting-circle approaches keep their direct movement behaviour")
+		};
 
 		public static readonly LocString[] Release1650 = new LocString[5]
 		{

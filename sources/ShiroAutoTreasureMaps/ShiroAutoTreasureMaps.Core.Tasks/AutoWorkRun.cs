@@ -468,7 +468,7 @@ internal sealed class AutoWorkRun(TreasureSession session, TreasureProgress prog
 		long deadline = Environment.TickCount64 + 110000;
 		try
 		{
-			await WaitForNavmeshReady(8000);
+			await WaitForNavexReady(8000);
 			while (!CancelToken.IsCancellationRequested && Environment.TickCount64 < deadline)
 			{
 				if (IsKnockedOut() || !DungeonRegistry.IsDungeon(Svc.ClientState.TerritoryType))
@@ -578,7 +578,7 @@ internal sealed class AutoWorkRun(TreasureSession session, TreasureProgress prog
 
 	private async Task<int> WorkWalkTo(Vector3 dest, float arrive, int timeoutMs, string scope, Func<bool>? abortEarly = null)
 	{
-		NavmeshIPC nav = NavmeshIPC.Instance;
+		NavexIPC nav = NavexIPC.Instance;
 		if (!nav.PathfindAndMoveCloseTo(dest, fly: false, arrive))
 		{
 			return -1;
@@ -670,7 +670,7 @@ internal sealed class AutoWorkRun(TreasureSession session, TreasureProgress prog
 
 	private async Task WalkThroughGateWork(DungeonProfile profile)
 	{
-		NavmeshIPC nav = NavmeshIPC.Instance;
+		NavexIPC nav = NavexIPC.Instance;
 		IGameObject? best = null;
 		Vector3 bestCircle = default;
 		float bestScore = float.MaxValue;
@@ -851,7 +851,7 @@ internal sealed class AutoWorkRun(TreasureSession session, TreasureProgress prog
 
 	private void EnsureWorkMove(Vector3 dest, float arrive, ulong objId, long now)
 	{
-		NavmeshIPC nav = NavmeshIPC.Instance;
+		NavexIPC nav = NavexIPC.Instance;
 		Vector3 pos = Svc.Objects.LocalPlayer?.Position ?? Vector3.Zero;
 		bool sameDest = workMoving && workMoveObjId == objId && Vector3.DistanceSquared(dest, workMoveDest) <= 4f;
 		bool due = sameDest ? now - lastWorkMoveAt >= 2000L : now - lastWorkMoveAt >= 800L;
@@ -885,7 +885,7 @@ internal sealed class AutoWorkRun(TreasureSession session, TreasureProgress prog
 			workMoveObjId = 0UL;
 			if (Svc.Objects.LocalPlayer != null)
 			{
-				NavmeshIPC.Instance.Stop();
+				NavexIPC.Instance.Stop();
 			}
 		}
 	}

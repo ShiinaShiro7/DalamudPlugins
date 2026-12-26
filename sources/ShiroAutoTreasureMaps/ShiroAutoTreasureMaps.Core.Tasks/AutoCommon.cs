@@ -230,7 +230,7 @@ public abstract class AutoCommon : AutoTask
 
 		public async Task<bool> WalkTo(Vector3 destination, float tolerance, Func<bool>? stopWhen, int timeoutMs, string scope)
 		{
-			await owner.WaitForNavmeshReady(timeoutMs);
+			await owner.WaitForNavexReady(timeoutMs);
 			MoveOp walk = new MoveOp((MoveOp move) => move.MoveInZone(destination, MovementConfig.Default.WithTolerance(tolerance), stopWhen));
 			await owner.RunCancellable(walk, timeoutMs, scope, StuckDetector.MoveStallAbort(scope));
 			Exception fault = walk.Fault;
@@ -403,7 +403,7 @@ public abstract class AutoCommon : AutoTask
 
 	private const int WaitPollFrames = 30;
 
-	private const int NavmeshPollFrames = 120;
+	private const int NavexPollFrames = 120;
 
 	private TreasurePhase currentPhase;
 
@@ -523,7 +523,7 @@ public abstract class AutoCommon : AutoTask
 
 	private const int HumanizeWalkWatchdogMs = 90000;
 
-	private const int HumanizeNavmeshWaitMs = 60000;
+	private const int HumanizeNavexWaitMs = 60000;
 
 	private const int HumanizePlayerWaitMs = 500;
 
@@ -621,7 +621,7 @@ public abstract class AutoCommon : AutoTask
 
 	private const int PortalZoneWaitMs = 30000;
 
-	private const int DungeonSettleNavmeshMs = 30000;
+	private const int DungeonSettleNavexMs = 30000;
 
 	private const int HandedBackWaitMs = 1800000;
 
@@ -715,9 +715,9 @@ public abstract class AutoCommon : AutoTask
 
 	private const int AethernetLegMs = 90000;
 
-	private const int AethernetNavmeshWaitMs = 60000;
+	private const int AethernetNavexWaitMs = 60000;
 
-	private const int AethernetNavmeshPollFrames = 60;
+	private const int AethernetNavexPollFrames = 60;
 
 	private const float GroundSearchHalfExtentMeters = 30f;
 
@@ -766,9 +766,9 @@ public abstract class AutoCommon : AutoTask
 
 	private const int TravelTeleportWatchdogMs = 60000;
 
-	private const int TravelNavmeshWaitMs = 60000;
+	private const int TravelNavexWaitMs = 60000;
 
-	private const int TravelNavmeshPollFrames = 60;
+	private const int TravelNavexPollFrames = 60;
 
 	private const int TravelPlayerReadyWaitMs = 30000;
 
@@ -872,7 +872,7 @@ public abstract class AutoCommon : AutoTask
 
 	private const int WorldChangeTimeoutMs = 180000;
 
-	private const int WorldChangeNavmeshWaitMs = 30000;
+	private const int WorldChangeNavexWaitMs = 30000;
 
 	private static ReadOnlySpan<uint> CofferOpenedMessages => new uint[5] { 3756u, 9361u, 9363u, 3766u, 4405u };
 
@@ -1528,23 +1528,23 @@ public abstract class AutoCommon : AutoTask
 		return false;
 	}
 
-	protected async Task WaitForNavmeshReady(int timeoutMs, int pollFrames = 120)
+	protected async Task WaitForNavexReady(int timeoutMs, int pollFrames = 120)
 	{
-		NavmeshIPC navmesh = NavmeshIPC.Instance;
-		if (navmesh.IsReady())
+		NavexIPC navex = NavexIPC.Instance;
+		if (navex.IsReady())
 		{
 			return;
 		}
 		long deadline = Environment.TickCount64 + timeoutMs;
-		while (!navmesh.IsReady() && !CancelToken.IsCancellationRequested)
+		while (!navex.IsReady() && !CancelToken.IsCancellationRequested)
 		{
 			if (Environment.TickCount64 >= deadline)
 			{
-				Diag($"WAIT TIMEOUT: navmesh not ready within {timeoutMs / 1000}s; proceeding anyway", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.cs");
+				Diag($"WAIT TIMEOUT: Navex not ready within {timeoutMs / 1000}s; proceeding anyway", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.cs");
 				break;
 			}
-			float num = navmesh.BuildProgress();
-			Status = ((num >= 0f && num <= 1f) ? $"Please wait, the navmesh is loading ({num * 100f:F0}%)" : "Please wait, the navmesh is loading…");
+			float num = navex.BuildProgress();
+			Status = ((num >= 0f && num <= 1f) ? $"Please wait, Navex navigation data is loading ({num * 100f:F0}%)" : "Please wait, Navex navigation data is loading…");
 			await NextFrame(pollFrames);
 		}
 	}
@@ -1894,7 +1894,7 @@ public abstract class AutoCommon : AutoTask
 
 	private async Task StepOntoSpot(Vector3 point)
 	{
-		NavmeshIPC instance = NavmeshIPC.Instance;
+		NavexIPC instance = NavexIPC.Instance;
 		Vector3 point2 = point;
 		point2.Y = point.Y + 3f;
 		Vector3 floor = instance.PointOnFloor(point2, allowUnlandable: true, 3f) ?? point;
@@ -3677,7 +3677,7 @@ public abstract class AutoCommon : AutoTask
 				return false;
 			}
 		}
-		await WaitForNavmeshReady(60000);
+		await WaitForNavexReady(60000);
 		if (CancelToken.IsCancellationRequested)
 		{
 			return true;
@@ -3762,7 +3762,7 @@ public abstract class AutoCommon : AutoTask
 			float x = Random.Shared.NextSingle() * ((float)Math.PI * 2f);
 			float num = shortest + Random.Shared.NextSingle() * (longest - shortest);
 			Vector3 position = new Vector3(from.X + MathF.Cos(x) * num, from.Y, from.Z + MathF.Sin(x) * num);
-			Vector3? vector = NavmeshIPC.Instance.NearestPointReachable(position, 10f);
+			Vector3? vector = NavexIPC.Instance.NearestPointReachable(position, 10f);
 			if (!vector.HasValue)
 			{
 				continue;
@@ -3821,7 +3821,7 @@ public abstract class AutoCommon : AutoTask
 			return target;
 		}
 		Vector3 targetPosition = target.Position;
-		Vector3 standPoint = NavmeshIPC.Instance.NearestPointReachable(targetPosition) ?? targetPosition;
+		Vector3 standPoint = NavexIPC.Instance.NearestPointReachable(targetPosition) ?? targetPosition;
 		string approachScope = scope + "-approach";
 		Diag($"{approachScope}: {DistanceTo(targetPosition):F1}m from {name}, out of interact range; stepping to {FormatPosition(standPoint)}", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Interact.cs");
 		MoveOp approach = new MoveOp((MoveOp move) => move.MoveInZone(standPoint, MovementConfig.InteractRange.WithTolerance(0.5f), () => WithinInteractRange(target, raised)));
@@ -4077,15 +4077,15 @@ public abstract class AutoCommon : AutoTask
 			position.Y = localPlayer.Position.Y + 8f;
 			Vector3 item = position;
 			Diag($"{scope}: backing off {8f:F0}m upward", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Landing.cs");
-			NavmeshIPC.Instance.MoveAlong(new List<Vector3>(1) { item }, fly: true);
+			NavexIPC.Instance.MoveAlong(new List<Vector3>(1) { item }, fly: true);
 			await DelayMs(1500);
-			NavmeshIPC.Instance.Stop();
+			NavexIPC.Instance.Stop();
 		}
 	}
 
 	private static int FindLandingSpots(Vector3 around, float standOffMeters, Vector3 from, bool allowUnlandable, Vector3[] spots)
 	{
-		NavmeshIPC instance = NavmeshIPC.Instance;
+		NavexIPC instance = NavexIPC.Instance;
 		bool flag = standOffMeters > 0f;
 		int num = 0;
 		Vector3? vector;
@@ -4140,11 +4140,11 @@ public abstract class AutoCommon : AutoTask
 		}
 	}
 
-	private static Vector3? LandingFloor(NavmeshIPC navmesh, Vector3 point, bool allowUnlandable)
+	private static Vector3? LandingFloor(NavexIPC navex, Vector3 point, bool allowUnlandable)
 	{
 		Vector3 point2 = point;
 		point2.Y = point.Y + 30f;
-		return navmesh.PointOnFloor(point2, allowUnlandable, 3f);
+		return navex.PointOnFloor(point2, allowUnlandable, 3f);
 	}
 
 	private protected async Task<MapResult> RunHeldMap(TreasureSession session, TreasureProgress progress)
@@ -4305,7 +4305,7 @@ public abstract class AutoCommon : AutoTask
 					await DelayMs(250);
 					continue;
 				}
-				if (NavmeshIPC.Instance.IsBusy())
+				if (NavexIPC.Instance.IsBusy())
 				{
 					enRoute = true;
 					break;
@@ -4512,7 +4512,7 @@ public abstract class AutoCommon : AutoTask
 	private protected async Task<PortalStep> ClearDungeonHere(TreasureSession session, TreasureProgress progress)
 	{
 		await WaitUntilTimed(() => !Zoning(), 30000, "dungeon settled");
-		await WaitForNavmeshReady(30000);
+		await WaitForNavexReady(30000);
 		TreasureDungeonHandler treasureDungeonHandler = DungeonRegistry.Find(ECommons.DalamudServices.Svc.ClientState.TerritoryType);
 		if (treasureDungeonHandler == null)
 		{
@@ -4873,7 +4873,7 @@ public abstract class AutoCommon : AutoTask
 	private protected async Task<bool> RecoverFromKnockout()
 	{
 		CombatAutomation.Exit("knockout");
-		NavmeshIPC.Instance.Stop();
+		NavexIPC.Instance.Stop();
 		if (!IsKnockedOut())
 		{
 			return true;
@@ -5063,67 +5063,26 @@ public abstract class AutoCommon : AutoTask
 		return $"{value}, flight {(flightAvailable ? "available" : "unavailable")}; {value2}";
 	}
 
-	private enum NavmeshPathStyle : byte
-	{
-		Unknown,
-		AppendsRequestedEnd,
-		ActualEndOnly,
-	}
-
-	private static NavmeshPathStyle navmeshPathStyle;
-
 	private async Task<GroundRoute> ProbeGroundRoute(Vector3 from, Vector3 to)
 	{
-		NavmeshIPC instance = NavmeshIPC.Instance;
-		if (instance.NearestPoint(from).HasValue)
+		NavexIPC instance = NavexIPC.Instance;
+		Vector3? nearestStart = instance.NearestPoint(from);
+		if (nearestStart.HasValue)
 		{
 			Vector3? vector = instance.NearestPoint(to);
 			if (vector.HasValue)
 			{
+				Vector3 start = nearestStart.GetValueOrDefault();
 				Vector3 goal = vector.GetValueOrDefault();
-				NavmeshPathStyle style = await DetectNavmeshPathStyle(from);
-				List<Vector3> waypoints = await AwaitPathfind(NavmeshPathfindIPC.Instance.Pathfind(from, goal, fly: false), 5000, "Route: the ground route query faulted: ");
+				List<Vector3> waypoints = await AwaitPathfind(NavexPathfindIPC.Instance.Pathfind(start, goal, fly: false), 9000, "Route: the ground route query faulted: ");
 				if (waypoints == null)
 				{
 					return default;
 				}
-				return MeasureGroundRoute(waypoints, from, goal, style);
+				return MeasureGroundRoute(waypoints, from, goal);
 			}
 		}
 		return default;
-	}
-
-	private async Task<NavmeshPathStyle> DetectNavmeshPathStyle(Vector3 from)
-	{
-		if (navmeshPathStyle != NavmeshPathStyle.Unknown)
-		{
-			return navmeshPathStyle;
-		}
-		Vector3? nearest = NavmeshIPC.Instance.NearestPoint(from);
-		if (!nearest.HasValue)
-		{
-			return NavmeshPathStyle.Unknown;
-		}
-		Vector3 point = nearest.GetValueOrDefault();
-		List<Vector3> probe = await AwaitPathfind(NavmeshPathfindIPC.Instance.Pathfind(point, point, fly: false), 2000, null);
-		NavmeshPathStyle detected = NavmeshPathStyle.Unknown;
-		if (probe != null)
-		{
-			if (probe.Count == 1)
-			{
-				detected = NavmeshPathStyle.ActualEndOnly;
-			}
-			else if (probe.Count >= 2 && Vector3.DistanceSquared(probe[0], probe[probe.Count - 1]) < 0.0001f)
-			{
-				detected = NavmeshPathStyle.AppendsRequestedEnd;
-			}
-		}
-		if (detected != NavmeshPathStyle.Unknown)
-		{
-			navmeshPathStyle = detected;
-			Diag($"Route: vnavmesh path answers use the {(detected == NavmeshPathStyle.ActualEndOnly ? "actual endpoint" : "appended requested endpoint")} format.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Route.cs");
-		}
-		return detected;
 	}
 
 	private async Task<List<Vector3>> AwaitPathfind(Task<List<Vector3>> pending, int timeoutMs, string faultPrefix)
@@ -5152,13 +5111,13 @@ public abstract class AutoCommon : AutoTask
 		return pending.Result;
 	}
 
-	private static GroundRoute MeasureGroundRoute(List<Vector3> waypoints, Vector3 from, Vector3 goal, NavmeshPathStyle style)
+	private static GroundRoute MeasureGroundRoute(List<Vector3> waypoints, Vector3 from, Vector3 goal)
 	{
 		if (waypoints == null || waypoints.Count == 0)
 		{
 			return default;
 		}
-		int num = ((style == NavmeshPathStyle.ActualEndOnly) ? (waypoints.Count - 1) : (waypoints.Count - 2));
+		int num = waypoints.Count - 1;
 		if (num < 0)
 		{
 			return default;
@@ -5211,7 +5170,7 @@ public abstract class AutoCommon : AutoTask
 		{
 			return SnapUnknownHeight(point);
 		}
-		NavmeshIPC instance = NavmeshIPC.Instance;
+		NavexIPC instance = NavexIPC.Instance;
 		Vector3 vector = point;
 		vector.Y = point.Y + 10f;
 		Vector3 point2 = vector;
@@ -5220,7 +5179,7 @@ public abstract class AutoCommon : AutoTask
 
 	private static Vector3? SnapUnknownHeight(Vector3 point)
 	{
-		NavmeshIPC instance = NavmeshIPC.Instance;
+		NavexIPC instance = NavexIPC.Instance;
 		Vector3? result = instance.HighestFloor(point, allowUnlandable: false, 5f) ?? instance.HighestFloor(point, allowUnlandable: true, 5f);
 		if (result.HasValue)
 		{
@@ -5257,7 +5216,7 @@ public abstract class AutoCommon : AutoTask
 
 	internal async Task PrepareForTeleport(string scope)
 	{
-		NavmeshIPC.Instance.Stop();
+		NavexIPC.Instance.Stop();
 		await FightOffAttackers(scope);
 		if (CancelToken.IsCancellationRequested)
 		{
@@ -5547,7 +5506,7 @@ public abstract class AutoCommon : AutoTask
 			return;
 		}
 		Vector3 position = localPlayer.Position;
-		NavmeshIPC instance = NavmeshIPC.Instance;
+		NavexIPC instance = NavexIPC.Instance;
 		Vector3? vector = ((!ECommons.DalamudServices.Svc.Condition[ConditionFlag.InFlight]) ? instance.NearestStandablePoint(position, 30f, 30f) : (instance.PointOnFloor(position, allowUnlandable: false, 30f) ?? instance.NearestStandablePoint(position, 30f, 30f)));
 		if (vector.HasValue)
 		{
@@ -5571,7 +5530,7 @@ public abstract class AutoCommon : AutoTask
 	private async Task RideAethernetInto(uint territoryId, Vector3 destination, ZoneGateway gateway, string scope)
 	{
 		Status = "Riding the aethernet from " + gateway.Name;
-		await WaitForNavmeshReady(60000, 60);
+		await WaitForNavexReady(60000, 60);
 		if (!CancelToken.IsCancellationRequested)
 		{
 			Vector3 aim = destination;
@@ -5663,7 +5622,7 @@ public abstract class AutoCommon : AutoTask
 
 	private async Task<ZoneTravelResult> TravelWithinZone(uint territoryId, Vector3 destination, float arriveWithin, string zoneName, bool groundStalled, bool cleanupEnRoute)
 	{
-		await WaitForNavmeshReady(60000, 60);
+		await WaitForNavexReady(60000, 60);
 		if (CancelToken.IsCancellationRequested)
 		{
 			return ZoneTravelResult.Failed;
@@ -5738,7 +5697,7 @@ public abstract class AutoCommon : AutoTask
 				}
 				else
 				{
-					NavmeshIPC.Instance.Stop();
+					NavexIPC.Instance.Stop();
 					if (!(await RecoverIfOffMesh(territoryId, target, scope)))
 					{
 						stalls++;
@@ -5845,7 +5804,7 @@ public abstract class AutoCommon : AutoTask
 			if (Environment.TickCount64 >= nextProgressLogAt)
 			{
 				nextProgressLogAt = Environment.TickCount64 + 15000;
-				Diag($"{scope}: {DistanceTo(target):F0}m to go, navigating {NavmeshIPC.Instance.IsRunning()}, {ConditionTag()}", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Travel.cs");
+				Diag($"{scope}: {DistanceTo(target):F0}m to go, navigating {NavexIPC.Instance.IsRunning()}, {ConditionTag()}", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Travel.cs");
 			}
 			StallKind stallKind = tracker.Check();
 			if (stallKind == StallKind.None)
@@ -5878,8 +5837,8 @@ public abstract class AutoCommon : AutoTask
 		if (!(await WaitForStillness(1500)) && !outsideMovementWarned && !CancelToken.IsCancellationRequested)
 		{
 			outsideMovementWarned = true;
-			Warn(scope + ": the character keeps moving on its own, so every path is dropped as soon as it starts. If the pathfinder's 'Cancel current path on player movement input' setting is on, turn it off; a held movement key, auto-run or a drifting controller does the same.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Travel.cs");
-			ECommons.DalamudServices.Svc.Chat.PrintError("[ATM] The character keeps moving on its own, so paths are dropped as soon as they start. Turn off the pathfinder's 'cancel path on movement input' setting, and check that no key or auto-run is held.");
+			Warn(scope + ": the character keeps moving on its own, so every path is dropped as soon as it starts. If Navex's 'Cancel current path on player movement input' setting is on, turn it off; a held movement key, auto-run or a drifting controller does the same.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Travel.cs");
+			ECommons.DalamudServices.Svc.Chat.PrintError("[ATM] The character keeps moving on its own, so paths are dropped as soon as they start. Turn off Navex's 'cancel path on movement input' setting, and check that no key or auto-run is held.");
 		}
 	}
 
@@ -6008,7 +5967,7 @@ public abstract class AutoCommon : AutoTask
 			{
 				Vector3 here = localPlayer.Position;
 				ReadOnlyMemory<ZoneAetheryte> aetherytes = ZoneAetherytes.TeleportableIn(territoryId);
-				NavmeshIPC navmesh = NavmeshIPC.Instance;
+				NavexIPC navex = NavexIPC.Instance;
 				ZoneAetheryte? connected = null;
 				float shortest = float.MaxValue;
 				for (int index = 0; index < aetherytes.Length; index++)
@@ -6022,7 +5981,7 @@ public abstract class AutoCommon : AutoTask
 					{
 						continue;
 					}
-					Vector3? vector = navmesh.HighestFloor(aetheryte.Position, allowUnlandable: false, 10f) ?? navmesh.HighestFloor(aetheryte.Position, allowUnlandable: true, 10f);
+					Vector3? vector = navex.HighestFloor(aetheryte.Position, allowUnlandable: false, 10f) ?? navex.HighestFloor(aetheryte.Position, allowUnlandable: true, 10f);
 					if (vector.HasValue)
 					{
 						Vector3 valueOrDefault = vector.GetValueOrDefault();
@@ -6080,7 +6039,7 @@ public abstract class AutoCommon : AutoTask
 			Diag(label + ": the teleport to " + aetheryte.Name + " did not move the character; carrying on from here", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Travel.cs");
 			return false;
 		}
-		await WaitForNavmeshReady(60000, 60);
+		await WaitForNavexReady(60000, 60);
 		await NoteTeleportLanding();
 		return true;
 	}
@@ -6107,7 +6066,7 @@ public abstract class AutoCommon : AutoTask
 				Diag("Travel: the aethernet ride faulted: " + fault.Message + "; walking instead", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Travel.cs");
 			}
 		});
-		await WaitForNavmeshReady(60000, 60);
+		await WaitForNavexReady(60000, 60);
 	}
 
 	private async Task Unstick(string scope, Vector3 target, int stalls)
@@ -6142,7 +6101,7 @@ public abstract class AutoCommon : AutoTask
 			return;
 		}
 		Vector3 position = localPlayer.Position;
-		NavmeshIPC instance = NavmeshIPC.Instance;
+		NavexIPC instance = NavexIPC.Instance;
 		Vector3? vector = instance.NearestStandablePoint(position, 6f, 6f);
 		if (!vector.HasValue || Vector3.Distance(position, vector.Value) < 1.5f)
 		{
@@ -6166,7 +6125,7 @@ public abstract class AutoCommon : AutoTask
 			return;
 		}
 		Vector3 position = localPlayer.Position;
-		Vector3? vector = NavmeshIPC.Instance.HighestFloor(position, allowUnlandable: false, 5f);
+		Vector3? vector = NavexIPC.Instance.HighestFloor(position, allowUnlandable: false, 5f);
 		if (vector.HasValue)
 		{
 			Vector3 surface = vector.GetValueOrDefault();
@@ -6188,7 +6147,7 @@ public abstract class AutoCommon : AutoTask
 		Diag($"{scope}: stuck under water ({ConditionTag()}) with no seeded floor above {FormatPosition(position)}; re-pathing", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Tasks\\AutoCommon.Travel.cs");
 	}
 
-	private static Vector3? SideStep(NavmeshIPC navmesh, Vector3 position, Vector3 target, int stalls)
+	private static Vector3? SideStep(NavexIPC navex, Vector3 position, Vector3 target, int stalls)
 	{
 		Vector2 value = new Vector2(target.X - position.X, target.Z - position.Z);
 		if (value.LengthSquared() < 2.25f)
@@ -6198,7 +6157,7 @@ public abstract class AutoCommon : AutoTask
 		value = Vector2.Normalize(value);
 		Vector2 vector = ((stalls % 2 == 0) ? new Vector2(0f - value.Y, value.X) : new Vector2(value.Y, 0f - value.X));
 		Vector3 position2 = position + new Vector3(vector.X * 4f, 0f, vector.Y * 4f);
-		Vector3? vector2 = navmesh.NearestStandablePoint(position2, 3f, 3f);
+		Vector3? vector2 = navex.NearestStandablePoint(position2, 3f, 3f);
 		if (vector2.HasValue)
 		{
 			Vector3 valueOrDefault = vector2.GetValueOrDefault();
@@ -6212,7 +6171,7 @@ public abstract class AutoCommon : AutoTask
 
 	private Vector3 SnapToFloor(Vector3 destination)
 	{
-		NavmeshIPC instance = NavmeshIPC.Instance;
+		NavexIPC instance = NavexIPC.Instance;
 		Vector3 vector = destination;
 		vector.Y = destination.Y + 3f;
 		Vector3 point = vector;

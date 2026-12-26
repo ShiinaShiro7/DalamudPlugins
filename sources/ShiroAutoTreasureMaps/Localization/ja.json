@@ -133,7 +133,6 @@
   "run.chat.knockedOutTwice": "周回終了：1回の周回で2回戦闘不能になりました。",
   "run.chat.refused": "周回終了：上記の理由で地図を実行できませんでした。",
   "run.chat.supplyFailed": "周回終了：次の地図を用意できませんでした。",
-  "run.chat.navmeshInput": "経路探索プラグインで「Cancel current path on player movement input」がオンになっているため、移動キーを押すと周回の移動が止まります。快適に周回するには、そのプラグインの設定でオフにしてください。",
   "run.end.stopped": "停止",
   "run.end.outOfMaps": "地図切れ",
   "run.end.mapLimit": "地図の上限",
@@ -214,7 +213,7 @@
   "plugins.installing": "導入中…",
   "plugins.repoHint": "リポジトリ: {0}\n左クリックでURLを開く · 右クリックでコピー",
   "plugins.footer": "導入を押すと、プラグインのリポジトリをDalamudに追加して導入を予約します。ワンクリック導入に失敗した場合（URL変更、ネットワークなど）は、プラグイン名を右クリックしてリポジトリURLをコピーし、/xlsettings -> Experimental -> Custom Plugin Repositories から手動で追加してください。",
-  "plugins.purpose.vnavmesh": "経路探索、飛行、各発掘地点への移動。",
+  "plugins.purpose.navex": "ハイブリッド経路探索、飛行、潜水、各発掘地点への移動。",
   "plugins.purpose.bossMod": "戦闘中の移動・位置取り・ボスモジュール回避を行います。ターゲット選択はこのプラグインが行います。",
   "plugins.purpose.rotationSolver": "このプラグインが選択したターゲットに対し、Henchedモードで攻撃ローテーションを実行します。",
   "log.title": "コンソール",
@@ -846,5 +845,6 @@
   "dungeon.lure.auto.name": "中身で挑戦回数を決める",
   "dungeon.lure.auto.detail": "1回目は挑戦し、以降は次のカードを見て期待値が最大になるように判断します（めくれた右のカードが次の左のカードになるため）。整理で残すレアアイテムが宝箱にあるときは、挑戦せずにそのまま受け取ります。ハイ・ローはカードで決めます（1〜4はハイ、6〜9はロー）。",
   "dungeon.lure.custom.name": "カスタム選択",
-  "dungeon.lure.custom.detail": "宝箱に Figmental Weapon Coffer または Timeworn Thief's Map があるときはハイ・ローソルバーで判断し、それ以外ではすぐに開けます。"
+  "dungeon.lure.custom.detail": "宝箱に Figmental Weapon Coffer または Timeworn Thief's Map があるときはハイ・ローソルバーで判断し、それ以外ではすぐに開けます。",
+  "run.chat.navexInput": "Navexで「Cancel current path on player movement input」がオンになっているため、移動キーを押すと周回の移動が止まります。快適に周回するには、Navexの設定でオフにしてください。"
 }

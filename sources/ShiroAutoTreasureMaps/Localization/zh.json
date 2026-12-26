@@ -133,7 +133,6 @@
   "run.chat.knockedOutTwice": "运行结束：一次运行中两次无法战斗。",
   "run.chat.refused": "运行结束：藏宝图因上述原因被拒绝。",
   "run.chat.supplyFailed": "运行结束：无法准备下一张藏宝图。",
-  "run.chat.navmeshInput": "寻路插件开启了“Cancel current path on player movement input”，因此按下任何移动键都会中断运行的移动。为了运行顺畅，请在该插件的设置中关闭它。",
   "run.end.stopped": "已停止",
   "run.end.outOfMaps": "藏宝图用完",
   "run.end.mapLimit": "藏宝图上限",
@@ -214,7 +213,7 @@
   "plugins.installing": "安装中…",
   "plugins.repoHint": "仓库：{0}\n左键打开仓库地址 · 右键复制",
   "plugins.footer": "安装会把插件的源仓库添加到Dalamud并排队安装。如果一键安装失败（地址变更、网络问题），请右键点击插件名复制仓库地址，然后通过 /xlsettings -> Experimental -> Custom Plugin Repositories 手动添加。",
-  "plugins.purpose.vnavmesh": "寻路、飞行以及前往每个挖掘地点的移动。",
+  "plugins.purpose.navex": "混合寻路、飞行、潜水以及前往每个挖掘地点的移动。",
   "plugins.purpose.bossMod": "战斗中的移动、站位与机制躲避；目标选择由本插件控制。",
   "plugins.purpose.rotationSolver": "以 Henched 模式对本插件选中的目标执行输出循环。",
   "log.title": "控制台",
@@ -264,6 +263,8 @@
   "changelog.new": "新",
   "changelog.changes.one": "{0} 项更改",
   "changelog.changes.other": "{0} 项更改",
+  "changelog.r1660.1": "寻路插件已从 vnavmesh/vnavmesh CN 迁移到 Navex。运行前请安装并启用 Navex；vnavmesh 可以卸载。",
+  "changelog.r1660.2": "赶路现在使用 Navex 的地面、飞行和潜水混合导航；宝物库门和开局光圈的接近仍保留直接移动行为。",
   "changelog.r1650.1": "修复刚进入加加财富天坑时开局光圈挡住第一段移动的问题：若靠近失败、交互根本没有发生，不再原地等完整宝箱响应超时，而会立即重试，光圈消失后马上继续前往宝箱。",
   "changelog.r1650.2": "奖励怪掉落的宝箱现在通过开启、消失、背包或战利品变化等事件判定完成，不再等待完整淡出尾巴，节省数秒。",
   "changelog.r1650.3": "宝物库战斗收尾不再等待战斗状态解除；现在只扫描存活敌人，并以 1.5 秒安静期收尾，减少波次间隙误判。",
@@ -920,5 +921,6 @@
   "work.status.dungeonFight": "魔纹战斗中",
   "work.status.dungeonWait": "魔纹中等待下一波",
   "work.status.vaultDone": "魔纹通关·等待宝箱",
-  "work.status.feverSacks": "奇梦中·拾取钱袋"
+  "work.status.feverSacks": "奇梦中·拾取钱袋",
+  "run.chat.navexInput": "Navex 开启了“Cancel current path on player movement input”，因此按下任何移动键都会中断运行的移动。为了运行顺畅，请在 Navex 的设置中关闭它。"
 }

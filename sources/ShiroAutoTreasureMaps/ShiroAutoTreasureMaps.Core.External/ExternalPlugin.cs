@@ -2,7 +2,7 @@ namespace ShiroAutoTreasureMaps.Core.External;
 
 public enum ExternalPlugin
 {
-	Vnavmesh,
+	Navex,
 	BossMod,
 	RotationSolver
 }

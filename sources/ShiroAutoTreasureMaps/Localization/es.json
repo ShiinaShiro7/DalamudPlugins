@@ -133,7 +133,6 @@
   "run.chat.knockedOutTwice": "Sesión terminada: derrotado dos veces en una sesión.",
   "run.chat.refused": "Sesión terminada: el mapa fue rechazado por el motivo de arriba.",
   "run.chat.supplyFailed": "Sesión terminada: no se pudo preparar el siguiente mapa.",
-  "run.chat.navmeshInput": "El plugin de búsqueda de rutas tiene activado \"Cancel current path on player movement input\", así que cualquier tecla de movimiento que pulses detiene el viaje de la sesión. Desactívalo en sus ajustes para que las sesiones vayan fluidas.",
   "run.end.stopped": "Detenida",
   "run.end.outOfMaps": "Sin mapas",
   "run.end.mapLimit": "Límite de mapas",
@@ -214,7 +213,7 @@
   "plugins.installing": "Instalando…",
   "plugins.repoHint": "Repositorio: {0}\nClic izquierdo para abrir la URL · clic derecho para copiarla",
   "plugins.footer": "Instalar añade el repositorio del plugin a Dalamud y encola una instalación. Si la instalación con un clic falla (cambio de URL, red), haz clic derecho en el nombre del plugin para copiar la URL de su repositorio y añádela manualmente en /xlsettings -> Experimental -> Custom Plugin Repositories.",
-  "plugins.purpose.vnavmesh": "Búsqueda de rutas, vuelo y movimiento hasta cada punto de excavación.",
+  "plugins.purpose.navex": "Búsqueda de rutas híbrida, vuelo, buceo y movimiento hasta cada punto de excavación.",
   "plugins.purpose.bossMod": "Movimiento, posicionamiento y evasión de módulos de jefe durante los combates; este plugin controla la selección de objetivos.",
   "plugins.purpose.rotationSolver": "Rotación de daño en modo Henched contra el objetivo elegido por este plugin.",
   "log.title": "Consola",
@@ -846,5 +845,6 @@
   "dungeon.lure.auto.name": "Desafiar según el botín",
   "dungeon.lure.auto.detail": "Acepta el primer desafío y decide cada uno de los siguientes por su carta, ya que la carta descubierta es la siguiente sobre la que se adivina, jugando por el mayor promedio. Si el cofre tiene botín raro que la limpieza conserve, toma el tesoro tal cual en vez de desafiar. Cada elección sigue la carta: 1 a 4 mayor, 6 a 9 menor.",
   "dungeon.lure.custom.name": "Elección personalizada",
-  "dungeon.lure.custom.detail": "Usa el solucionador de mayor/menor cuando el cofre contiene un Figmental Weapon Coffer o un Timeworn Thief's Map; de lo contrario, lo abre de inmediato."
+  "dungeon.lure.custom.detail": "Usa el solucionador de mayor/menor cuando el cofre contiene un Figmental Weapon Coffer o un Timeworn Thief's Map; de lo contrario, lo abre de inmediato.",
+  "run.chat.navexInput": "Navex tiene activado \"Cancel current path on player movement input\", así que cualquier tecla de movimiento que pulses detiene el viaje de la sesión. Desactívalo en los ajustes de Navex para que las sesiones vayan fluidas."
 }

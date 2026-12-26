@@ -107,13 +107,13 @@ internal sealed class WalkIntoCircleTransit : ITransitStrategy
 		at.Y = circle.Y;
 		Vector3 item = at;
 		context.Diag($"{"dungeon-transit"}: walking through gate {advance.BaseId} at ({item.X:F1}, {item.Z:F1}) into its circle at ({circle.X:F1}, {circle.Y:F1}, {circle.Z:F1}).", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Dungeon\\DungeonTransits.cs");
-		NavmeshIPC navmesh = NavmeshIPC.Instance;
-		navmesh.MoveAlong(new List<Vector3>(2) { item, circle }, fly: false);
+		NavexIPC navex = NavexIPC.Instance;
+		navex.MoveAlong(new List<Vector3>(2) { item, circle }, fly: false);
 		bool flag = await context.WaitUntil(Carried, 12000, "carried by the circle");
-		navmesh.Stop();
+		navex.Stop();
 		if (!flag && !context.Cancelled)
 		{
-			context.Diag($"{"dungeon-transit"}: the straight walk did not reach the circle ({Vector3.Distance(DungeonField.PlayerPosition, circle):F1}m off); asking the navmesh for a way.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Dungeon\\DungeonTransits.cs");
+			context.Diag($"{"dungeon-transit"}: the straight walk did not reach the circle ({Vector3.Distance(DungeonField.PlayerPosition, circle):F1}m off); asking Navex for a way.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Dungeon\\DungeonTransits.cs");
 			await context.WalkTo(circle, 0.5f, Carried, 30000, "dungeon-transit");
 			flag = await context.WaitUntil(Carried, 10000, "carried by the circle");
 		}
