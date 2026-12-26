@@ -577,6 +577,12 @@ internal static class L
 
 		public static readonly LocPlural Changes = new LocPlural("changelog.changes", "{0} change", "{0} changes");
 
+		public static readonly LocString[] Release1661 = new LocString[2]
+		{
+			new LocString("changelog.r1661.1", "Fixed BossMod Reborn not engaging in the first fight after starting a run"),
+			new LocString("changelog.r1661.2", "Removed plugin window languages other than English and Chinese")
+		};
+
 		public static readonly LocString[] Release1660 = new LocString[2]
 		{
 			new LocString("changelog.r1660.1", "Pathfinding now uses Navex instead of vnavmesh or vnavmesh CN. Install and enable Navex before running; vnavmesh can be removed"),

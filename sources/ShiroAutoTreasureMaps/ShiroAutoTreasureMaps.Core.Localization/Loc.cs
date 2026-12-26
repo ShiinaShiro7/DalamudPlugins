@@ -132,10 +132,6 @@ internal static class Loc
 	private static bool IsOne(int count)
 	{
 		int num = Math.Abs(count);
-		if (current.PluralKind == PluralKind.French)
-		{
-			return (uint)num <= 1u;
-		}
 		return num == 1;
 	}
 

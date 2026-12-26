@@ -263,6 +263,8 @@
   "changelog.new": "New",
   "changelog.changes.one": "{0} change",
   "changelog.changes.other": "{0} changes",
+  "changelog.r1661.1": "Fixed BossMod Reborn not engaging in the first fight after starting a run",
+  "changelog.r1661.2": "Removed plugin window languages other than English and Chinese",
   "changelog.r1660.1": "Pathfinding now uses Navex instead of vnavmesh or vnavmesh CN. Install and enable Navex before running; vnavmesh can be removed",
   "changelog.r1660.2": "Travel now uses Navex's hybrid navigation across ground, flight and diving, while treasure dungeon gate and starting-circle approaches keep their direct movement behaviour",
   "changelog.r1650.1": "Fixed the first approach in Cenote Ja Ja Gural: when the starting ring blocks movement before the coffer interaction happens, the plugin no longer waits out the full coffer answer timeout before retrying, so it moves on as soon as the ring clears",

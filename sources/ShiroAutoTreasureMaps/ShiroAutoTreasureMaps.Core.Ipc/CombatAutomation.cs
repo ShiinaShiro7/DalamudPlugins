@@ -16,6 +16,8 @@ internal static class CombatAutomation
 
 	private static bool bossRefusalLogged;
 
+	private static bool bossEnableRequested;
+
 	private static long nextBossAttemptAt;
 
 	private static long nextHenchedRefreshAt;
@@ -29,6 +31,7 @@ internal static class CombatAutomation
 			active = true;
 			bossActivatedLogged = false;
 			bossRefusalLogged = false;
+			bossEnableRequested = false;
 			nextBossAttemptAt = 0L;
 			nextHenchedRefreshAt = 0L;
 			RunLog.Info(scope + ": combat automation is on; BossModReborn provides movement only and Rotation Solver Reborn follows the selected target.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Ipc\\CombatAutomation.cs");
@@ -52,13 +55,14 @@ internal static class CombatAutomation
 				RunLog.Warning("BossMod IPC is not available; combat movement and boss-module avoidance will not run.", "C:\\Development\\FFXIV\\FFXIV-ShiroAutoTreasureMaps\\ShiroAutoTreasureMaps\\Core\\Ipc\\CombatAutomation.cs");
 			}
 		}
-		else if (bossMod.GetActive() != MovementOnlyPreset)
+		else if (!bossEnableRequested || bossMod.GetActive() != MovementOnlyPreset)
 		{
 			if (now >= nextBossAttemptAt)
 			{
 				nextBossAttemptAt = now + RetryMs;
 				if (bossMod.SetActive(MovementOnlyPreset))
 				{
+					bossEnableRequested = true;
 					if (!bossActivatedLogged)
 					{
 						bossActivatedLogged = true;
@@ -83,6 +87,7 @@ internal static class CombatAutomation
 	{
 		bool wasActive = active;
 		active = false;
+		bossEnableRequested = false;
 		nextBossAttemptAt = 0L;
 		nextHenchedRefreshAt = 0L;
 		BossModIPC.Instance.ClearActive();

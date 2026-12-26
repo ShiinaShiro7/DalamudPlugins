@@ -441,12 +441,10 @@ public sealed class Plugin : IDalamudPlugin, IDisposable
 		}
 		switch (Svc.ClientState.ClientLanguage)
 		{
-		case ClientLanguage.German:
-			return Languages.German.Code;
-		case ClientLanguage.French:
-			return Languages.French.Code;
-		case ClientLanguage.Japanese:
-			return Languages.Japanese.Code;
+		case ClientLanguage.ChineseSimplified:
+		case ClientLanguage.ChineseTraditional:
+		case ClientLanguage.TraditionalChinese:
+			return Languages.Chinese.Code;
 		default:
 		{
 			string twoLetterISOLanguageName = CultureInfo.InstalledUICulture.TwoLetterISOLanguageName;
